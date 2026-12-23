@@ -74,12 +74,14 @@ def apply_pending_action_mysql(
     audit_callback: Callable[..., None] | None = None,
     now: dt.datetime | None = None,
 ) -> dict[str, Any]:
-    """Execute APPROVE, REJECT, or CLARIFY atomically against MySQL repositories."""
+    """Execute APPROVE, REJECT, CLARIFY, or CANCEL atomically against MySQL repositories."""
     act = (action or "").strip().upper()
     clean_reason = (reason or "").strip()
-    if act not in ("APPROVE", "REJECT", "CLARIFY"):
-        raise PendingVerificationError("Invalid action. Expected APPROVE, REJECT, or CLARIFY.", 400)
-    if not can_approve_permission:
+    if act not in ("APPROVE", "REJECT", "CLARIFY", "CANCEL"):
+        raise PendingVerificationError(
+            "Invalid action. Expected APPROVE, REJECT, CLARIFY, or CANCEL.", 400
+        )
+    if act != "CANCEL" and not can_approve_permission:
         raise PendingVerificationError(
             "Forbidden: only authorised reviewers can approve, reject, or request clarification.",
             403,
@@ -107,6 +109,80 @@ def apply_pending_action_mysql(
 
         actor_id = getattr(user, "id", None)
         actor_email = getattr(user, "email", "") or ""
+        if act == "CANCEL":
+            submitter_id = pending.get("submitted_by_user_id")
+            is_submitter = actor_id is not None and submitter_id is not None and int(actor_id) == int(submitter_id)
+            if not (is_submitter or can_approve_permission):
+                raise PendingVerificationError(
+                    "Only the submitter or an authorised reviewer can cancel this pending update.",
+                    403,
+                    code="FORBIDDEN",
+                )
+            cancel_updates: dict[str, Any] = {
+                "processing_status": "CANCELLED",
+                "reviewer_id": actor_id,
+                "confirmation_timestamp": ts,
+            }
+            if clean_reason:
+                cancel_updates["rejection_reason"] = clean_reason[:1000]
+            claimed = pending_repo.atomic_claim_status(
+                pending_id,
+                workbook_id,
+                updates=cancel_updates,
+                expected_version=expected_version,
+                now=ts,
+                connection=conn,
+            )
+            if claimed != 1:
+                raise PendingVerificationError(
+                    "Update is already finalized or no longer available.",
+                    409,
+                )
+            upd_type_cancel = str(pending.get("update_type") or "").upper().strip()
+            if upd_type_cancel in ("DOMAIN", "SSL"):
+                asset = None
+                if pending.get("asset_id") is not None:
+                    asset = asset_repo.find_by_id(int(pending["asset_id"]), workbook_id=workbook_id, now=ts, connection=conn)
+                if asset is None and pending.get("target_asset_code"):
+                    asset = asset_repo.find_by_code(workbook_id, str(pending["target_asset_code"]), now=ts, connection=conn)
+                if asset is not None:
+                    open_siblings = [
+                        sib
+                        for sib in pending_repo.list_open_for_workbook(workbook_id, now=ts, connection=conn)
+                        if int(sib.get("id") or 0) != int(pending_id)
+                        and str(sib.get("target_asset_code") or "") == str(pending.get("target_asset_code") or "")
+                        and str(sib.get("update_type") or "").upper().strip() == upd_type_cancel
+                    ]
+                    if not open_siblings:
+                        flag_field = (
+                            "domain_renewal_in_progress"
+                            if upd_type_cancel == "DOMAIN"
+                            else "ssl_renewal_in_progress"
+                        )
+                        asset_repo.update_approved_fields(
+                            int(asset["id"]),
+                            workbook_id,
+                            {flag_field: False},
+                            preserve_immutable_purchase_date=True,
+                            now=ts,
+                            connection=conn,
+                        )
+            if audit_callback:
+                audit_callback(
+                    actor_email,
+                    "PENDING_CANCELLED",
+                    "pending_update",
+                    pending["update_id"],
+                    "SUCCESS",
+                    f"Cancelled {upd_type_cancel or 'PENDING'} update for {pending['target_asset_code']}",
+                    actor_id=actor_id,
+                )
+            reloaded = pending_repo.find_by_id(pending_id, workbook_id=workbook_id, now=ts, connection=conn)
+            return {
+                "pending": reloaded or {**pending, **cancel_updates},
+                "message": "Pending update cancelled.",
+            }
+
         if act == "APPROVE" and is_self_approval(pending, actor_user_id=actor_id, actor_email=actor_email):
             if audit_callback:
                 audit_callback(
@@ -159,10 +235,30 @@ def apply_pending_action_mysql(
             )
 
         if act == "CLARIFY":
+            if audit_callback:
+                audit_callback(
+                    actor_email,
+                    "PENDING_CLARIFICATION_REQUESTED",
+                    "pending_update",
+                    pending["update_id"],
+                    "SUCCESS",
+                    f"Requested clarification for {pending['target_asset_code']}",
+                    actor_id=actor_id,
+                )
             reloaded = pending_repo.find_by_id(pending_id, workbook_id=workbook_id, now=ts, connection=conn)
             return {"pending": reloaded or {**pending, **claim_updates}, "message": "Marked as needing clarification."}
 
         if act == "REJECT":
+            if audit_callback:
+                audit_callback(
+                    actor_email,
+                    "PENDING_REJECTED",
+                    "pending_update",
+                    pending["update_id"],
+                    "SUCCESS",
+                    f"Rejected update for {pending['target_asset_code']}",
+                    actor_id=actor_id,
+                )
             reloaded = pending_repo.find_by_id(pending_id, workbook_id=workbook_id, now=ts, connection=conn)
             return {"pending": reloaded or {**pending, **claim_updates}, "message": "Pending update rejected."}
 

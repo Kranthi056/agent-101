@@ -111,12 +111,41 @@ class AuditLogRepository(BaseRepository):
             connection=connection,
         )
 
+    def record_event(
+        self,
+        *,
+        actor_identity: str,
+        action: str,
+        target_type: str,
+        target_id: str | None = None,
+        status: str = "SUCCESS",
+        summary: str = "",
+        actor_id: int | None = None,
+        retention_days: int = 10,
+        now: dt.datetime | None = None,
+        connection: Any | None = None,
+    ) -> int:
+        """Convenience wrapper around `create_log` using `summary=`."""
+        return self.create_log(
+            actor_identity=actor_identity,
+            action=action,
+            target_type=target_type,
+            target_id=target_id,
+            status=status,
+            action_summary=summary,
+            actor_id=actor_id,
+            retention_days=retention_days,
+            now=now,
+            connection=connection,
+        )
+
     def list_recent(
         self,
         *,
         limit: int = 100,
         action: str | None = None,
         target_type: str | None = None,
+        target_id: str | None = None,
         include_expired: bool = False,
         now: dt.datetime | None = None,
         connection: Any | None = None,
@@ -135,6 +164,9 @@ class AuditLogRepository(BaseRepository):
         if target_type:
             clauses.append("`target_type` = %s")
             params.append(str(target_type)[:64])
+        if target_id is not None:
+            clauses.append("`target_id` = %s")
+            params.append(str(target_id)[:100])
 
         where_sql = f" WHERE {' AND '.join(clauses)}" if clauses else ""
         safe_limit = max(1, min(int(limit), 1000))

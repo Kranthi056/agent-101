@@ -8,34 +8,41 @@ from flask import Blueprint, current_app, jsonify, redirect, render_template, re
 from flask_login import current_user, login_required
 
 from app.security.auth_user import ADMIN_ROLES, VIEW_ROLES
-from app.services.retention_service import get_retention_overview, purge_expired_data
-from app.services.workbook_service import (
-    WorkbookError,
-    cancel_staged_workbook,
-    delete_active_workbook,
-    execute_merge,
-    export_active_workbook,
-    get_preview_payload,
-    get_status_snapshot,
-    get_workbook_by_id,
-    initial_import,
-    preview_merge,
-    preview_replace,
-    replace_active_workbook,
-    require_active_workbook,
-    revalidate_workbook,
-    upload_and_validate,
-)
 from app.utils.security import require_roles
 
 workbooks_bp = Blueprint("workbooks", __name__)
 
 
+def _is_mysql_mode() -> bool:
+    return current_app.config.get("DATABASE_BACKEND") == "mysql"
+
+
 def _mysql_pool():
-    """Return active MySQL pool when dual-track MySQL backend is enabled, else None."""
-    if current_app.config.get("DATABASE_BACKEND") == "mysql":
-        return current_app.extensions.get("mysql_pool")
-    return None
+    """Return active MySQL pool when MySQL backend is enabled, failing closed if missing."""
+    if not _is_mysql_mode():
+        return None
+    pool = current_app.extensions.get("mysql_pool")
+    if pool is None:
+        raise RuntimeError(
+            "DATABASE_BACKEND=mysql is active, but mysql_pool is not initialized. Refusing SQLite fallback."
+        )
+    return pool
+
+
+def _sqlite_workbook_service():
+    if _is_mysql_mode():
+        raise RuntimeError("SQLite workbook_service must never be imported in MySQL mode.")
+    from app.services import workbook_service
+
+    return workbook_service
+
+
+def _sqlite_retention_service():
+    if _is_mysql_mode():
+        raise RuntimeError("SQLite retention_service must never be imported in MySQL mode.")
+    from app.services import retention_service
+
+    return retention_service
 
 
 @workbooks_bp.route("/")
@@ -61,8 +68,10 @@ def workbooks_page():
             display_timezone=current_app.config.get("DISPLAY_TIMEZONE", "Asia/Kolkata"),
         )
     else:
-        snapshot = get_status_snapshot(include_admin_details=is_admin)
-        retention = get_retention_overview(include_counts=is_admin)
+        wb_svc = _sqlite_workbook_service()
+        ret_svc = _sqlite_retention_service()
+        snapshot = wb_svc.get_status_snapshot(include_admin_details=is_admin)
+        retention = ret_svc.get_retention_overview(include_counts=is_admin)
     return render_template(
         "pages/workbooks.html",
         snapshot=snapshot,
@@ -71,7 +80,7 @@ def workbooks_page():
     )
 
 
-def _handle_workbook_error(exc: WorkbookError):
+def _handle_workbook_error(exc):
     return jsonify({"error": str(exc)}), exc.status_code
 
 
@@ -92,8 +101,10 @@ def api_status():
             display_timezone=current_app.config.get("DISPLAY_TIMEZONE", "Asia/Kolkata"),
         )
     else:
-        snapshot = get_status_snapshot(include_admin_details=is_admin)
-        snapshot["retention"] = get_retention_overview(include_counts=is_admin)
+        wb_svc = _sqlite_workbook_service()
+        ret_svc = _sqlite_retention_service()
+        snapshot = wb_svc.get_status_snapshot(include_admin_details=is_admin)
+        snapshot["retention"] = ret_svc.get_retention_overview(include_counts=is_admin)
     return jsonify(snapshot)
 
 
@@ -110,10 +121,11 @@ def api_guard_check():
             return jsonify({"available": True, "active_workbook_id": wb["id"], "filename": wb["original_filename"]})
         except WorkbookMySQLError as exc:
             return jsonify({"available": False, "error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        wb = require_active_workbook()
+        wb = wb_svc.require_active_workbook()
         return jsonify({"available": True, "active_workbook_id": wb.id, "filename": wb.original_filename})
-    except WorkbookError as exc:
+    except wb_svc.WorkbookError as exc:
         return jsonify({"available": False, "error": str(exc)}), exc.status_code
 
 
@@ -162,11 +174,12 @@ def api_upload():
             ), status_code
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        wb = upload_and_validate(file_storage, current_user.email)
+        wb = wb_svc.upload_and_validate(file_storage, current_user.email)
         status_code = 201 if wb.validation_status == "PASSED" else 422
-        return jsonify({"workbook": wb.to_summary_dict(), "preview": get_preview_payload(wb.id)}), status_code
-    except WorkbookError as exc:
+        return jsonify({"workbook": wb.to_summary_dict(), "preview": wb_svc.get_preview_payload(wb.id)}), status_code
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -181,9 +194,10 @@ def api_preview(workbook_id: str):
             return jsonify(get_preview_payload_mysql(pool=pool, workbook_id=workbook_id))
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        return jsonify(get_preview_payload(workbook_id))
-    except WorkbookError as exc:
+        return jsonify(wb_svc.get_preview_payload(workbook_id))
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -207,8 +221,9 @@ def api_validation(workbook_id: str):
             )
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        wb = get_workbook_by_id(workbook_id)
+        wb = wb_svc.get_workbook_by_id(workbook_id)
         return jsonify(
             {
                 "workbook_id": wb.id,
@@ -218,7 +233,7 @@ def api_validation(workbook_id: str):
                 "validation_summary": wb.validation_summary_json or {},
             }
         )
-    except WorkbookError as exc:
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -251,10 +266,11 @@ def api_validate(workbook_id: str):
             )
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        wb = revalidate_workbook(workbook_id, current_user.email)
+        wb = wb_svc.revalidate_workbook(workbook_id, current_user.email)
         return jsonify({"workbook": wb.to_summary_dict(), "validation": wb.validation_summary_json or {}})
-    except WorkbookError as exc:
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -289,10 +305,11 @@ def api_initial_import(workbook_id: str):
             )
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        wb = initial_import(workbook_id, current_user.email, confirmed=confirmed)
-        return jsonify({"workbook": wb.to_summary_dict(), "status": get_status_snapshot()})
-    except WorkbookError as exc:
+        wb = wb_svc.initial_import(workbook_id, current_user.email, confirmed=confirmed)
+        return jsonify({"workbook": wb.to_summary_dict(), "status": wb_svc.get_status_snapshot()})
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -307,9 +324,10 @@ def api_replace_preview(workbook_id: str):
             return jsonify(preview_replace_mysql(pool=pool, workbook_id=workbook_id))
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        return jsonify(preview_replace(workbook_id))
-    except WorkbookError as exc:
+        return jsonify(wb_svc.preview_replace(workbook_id))
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -344,10 +362,11 @@ def api_replace(workbook_id: str):
             )
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        wb = replace_active_workbook(workbook_id, current_user.email, confirmed=confirmed)
-        return jsonify({"workbook": wb.to_summary_dict(), "status": get_status_snapshot()})
-    except WorkbookError as exc:
+        wb = wb_svc.replace_active_workbook(workbook_id, current_user.email, confirmed=confirmed)
+        return jsonify({"workbook": wb.to_summary_dict(), "status": wb_svc.get_status_snapshot()})
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -362,9 +381,10 @@ def api_merge_preview(workbook_id: str):
             return jsonify(preview_merge_mysql(pool=pool, workbook_id=workbook_id))
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        return jsonify(preview_merge(workbook_id))
-    except WorkbookError as exc:
+        return jsonify(wb_svc.preview_merge(workbook_id))
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -401,16 +421,17 @@ def api_merge(workbook_id: str):
             )
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        wb = execute_merge(
+        wb = wb_svc.execute_merge(
             workbook_id,
             current_user.email,
             confirmed=confirmed,
             accept_conflicts=accept_conflicts,
             clear_fields=clear_fields,
         )
-        return jsonify({"workbook": wb.to_summary_dict(), "status": get_status_snapshot()})
-    except WorkbookError as exc:
+        return jsonify({"workbook": wb.to_summary_dict(), "status": wb_svc.get_status_snapshot()})
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -441,10 +462,11 @@ def api_cancel(workbook_id: str):
             )
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        wb = cancel_staged_workbook(workbook_id, current_user.email)
-        return jsonify({"workbook": wb.to_summary_dict(), "status": get_status_snapshot()})
-    except WorkbookError as exc:
+        wb = wb_svc.cancel_staged_workbook(workbook_id, current_user.email)
+        return jsonify({"workbook": wb.to_summary_dict(), "status": wb_svc.get_status_snapshot()})
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -465,15 +487,16 @@ def api_export_active():
             )
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        buffer, export_name = export_active_workbook()
+        buffer, export_name = wb_svc.export_active_workbook()
         return send_file(
             buffer,
             as_attachment=True,
             download_name=export_name,
             mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         )
-    except WorkbookError as exc:
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -509,10 +532,11 @@ def api_delete_active():
             return jsonify(result)
         except WorkbookMySQLError as exc:
             return jsonify({"error": str(exc)}), exc.status_code
+    wb_svc = _sqlite_workbook_service()
     try:
-        result = delete_active_workbook(current_user.email, confirmed=confirmed)
+        result = wb_svc.delete_active_workbook(current_user.email, confirmed=confirmed)
         return jsonify(result)
-    except WorkbookError as exc:
+    except wb_svc.WorkbookError as exc:
         return _handle_workbook_error(exc)
 
 
@@ -558,8 +582,9 @@ def api_purge_expired():
         )
         return jsonify({"purged": counts, "retention": overview})
 
-    counts = purge_expired_data()
-    return jsonify({"purged": counts, "retention": get_retention_overview()})
+    ret_svc = _sqlite_retention_service()
+    counts = ret_svc.purge_expired_data()
+    return jsonify({"purged": counts, "retention": ret_svc.get_retention_overview()})
 
 
 @workbooks_bp.route("/api/custom-fields", methods=["GET"])

@@ -1,7 +1,7 @@
 """Pure-PyMySQL 10-day complete-deletion retention purge service (Option B).
 
-Zero SQLAlchemy imports. Covers ALL 31 application tables (plus `schema_migrations`
-explicitly exempted as migration metadata):
+Zero SQLAlchemy imports. Covers ALL 34 application tables (plus `schema_migrations`
+explicitly exempted as migration metadata = 35 total):
 - No permanent renewal history exemption (`renewal_events` expires after 10 days).
 - Users, OTP challenges (`auth_email_otps`), workbooks, assets, pending updates,
   custom fields, contacts, conversations, chat jobs, monitoring runs/logs,
@@ -38,7 +38,7 @@ TECHNICAL_SETTING_KEYS: tuple[str, ...] = (
     "monitoring_daily_hour_ist",
 )
 
-# Explicit table-by-table inventory covering ALL 31 application tables + 1 metadata table = 32 tables.
+# Explicit table-by-table inventory covering ALL 34 application tables + 1 metadata table = 35 tables.
 # Ordered strictly child-before-parent for FK-safe hard deletion.
 RETENTION_TABLE_ORDER: tuple[tuple[str, str], ...] = (
     ("renewal_confirmation_deliveries", "confirmation_deliveries_purged"),
@@ -46,6 +46,8 @@ RETENTION_TABLE_ORDER: tuple[tuple[str, str], ...] = (
     ("incoming_renewal_messages", "incoming_messages_purged"),
     ("push_delivery_records", "push_deliveries_purged"),
     ("push_subscriptions", "push_subscriptions_purged"),
+    ("user_notification_preferences", "notification_preferences_purged"),
+    ("firebase_user_mappings", "firebase_mappings_purged"),
     ("email_delivery_records", "email_deliveries_purged"),
     ("gmail_oauth_states", "gmail_oauth_states_purged"),
     ("gmail_integrations", "gmail_integrations_purged"),
@@ -80,8 +82,14 @@ EXEMPT_METADATA_TABLES: frozenset[str] = frozenset({"schema_migrations"})
 
 # Tables added by optional migration 004
 OPTIONAL_AUTH_EXTENSION_TABLES: frozenset[str] = frozenset({"auth_email_otps"})
-# Tables added by Phase 4 migration 006 (tolerated if unmigrated during pre-006 operation)
-OPTIONAL_PHASE4_TABLES: frozenset[str] = frozenset({"background_jobs"})
+# Tables added by Phase 4 migrations 006/007 (tolerated if unmigrated during pre-006/007 operation)
+OPTIONAL_PHASE4_TABLES: frozenset[str] = frozenset(
+    {
+        "background_jobs",
+        "firebase_user_mappings",
+        "user_notification_preferences",
+    }
+)
 
 _ALLOWED_PURGE_TABLES: frozenset[str] = frozenset(name for name, _ in RETENTION_TABLE_ORDER)
 

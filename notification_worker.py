@@ -30,30 +30,8 @@ import threading
 import uuid
 
 from app import create_app
-from app.services.email_delivery_service import (
-    get_email_delivery_counts,
-    get_email_worker_config,
-    get_email_worker_status_snapshot,
-    process_email_delivery_cycle,
-)
 from app.services.email_notification_core import DEFAULT_EMAIL_LEASE_KEY
-from app.services.gmail_oauth_service import get_gmail_status_snapshot
-from app.services.push_delivery_service import (
-    get_push_delivery_counts,
-    get_push_status_snapshot,
-    process_push_delivery_cycle,
-)
-from app.services.incoming_gmail_service import poll_incoming_gmail_replies
-from app.services.renewal_agent_service import (
-    process_confirmation_delivery_cycle,
-    process_verification_jobs_cycle,
-)
 from app.services.monitoring_core import WORKER_FAILED, WORKER_STOPPED
-from app.services.monitoring_service import (
-    acquire_scheduler_lease,
-    release_scheduler_lease,
-    renew_scheduler_lease,
-)
 
 logging.basicConfig(
     level=logging.INFO,
@@ -77,6 +55,8 @@ def _start_heartbeat_thread(
     lease_seconds: int,
 ) -> threading.Thread:
     def _loop():
+        from app.services.monitoring_service import renew_scheduler_lease
+
         while not stop_event.wait(interval_sec):
             try:
                 with app.app_context():
@@ -103,6 +83,128 @@ def _start_heartbeat_thread(
     return thread
 
 
+def _run_mysql_notification_worker(app, args) -> int:
+    from app.repositories.gmail_repository import GmailRepository
+    from app.repositories.monitoring_repository import MonitoringRepository
+    from app.repositories.notification_repository import NotificationRepository
+    from app.services.email_notification_core import DEFAULT_EMAIL_LEASE_KEY
+    from app.services.gmail_mysql_service import (
+        get_email_worker_status_snapshot_mysql,
+        get_gmail_status_snapshot_mysql,
+        poll_incoming_gmail_mysql,
+        process_email_delivery_cycle_mysql,
+    )
+    from app.services.push_mysql_service import (
+        get_push_status_snapshot_mysql,
+        process_push_delivery_cycle_mysql,
+    )
+
+    pool = app.extensions.get("mysql_pool")
+    if pool is None:
+        logger.error("MySQL pool not initialized. Refusing to fall back to SQLite.")
+        return 1
+
+    if args.status:
+        payload = {
+            "worker": get_email_worker_status_snapshot_mysql(pool=pool),
+            "gmail": get_gmail_status_snapshot_mysql(pool=pool, config=app.config, include_admin_details=False),
+            "counts": GmailRepository(pool=pool).count_deliveries_by_status(),
+            "push": get_push_status_snapshot_mysql(pool=pool, config=app.config, include_admin_details=False),
+            "push_counts": NotificationRepository(pool=pool).count_deliveries_by_status(),
+        }
+        print(json.dumps(payload, indent=2, default=str))
+        return 0
+
+    worker_id = _build_worker_id()
+    lease_seconds = int(app.config.get("EMAIL_WORKER_LEASE_SECONDS", 120))
+    poll_seconds = int(app.config.get("EMAIL_WORKER_POLL_SECONDS", 15))
+
+    def _run_once() -> dict:
+        out: dict = {}
+        try:
+            out["email"] = process_email_delivery_cycle_mysql(pool=pool, config=app.config, worker_id=worker_id)
+        except Exception as exc:
+            logger.exception("MySQL email delivery cycle failed: %s", exc)
+            out["email"] = {"status": "ERROR", "error": str(exc)}
+        try:
+            out["push"] = process_push_delivery_cycle_mysql(pool=pool, config=app.config, worker_id=worker_id)
+        except Exception as exc:
+            logger.exception("MySQL push/FCM delivery cycle failed: %s", exc)
+            out["push"] = {"status": "ERROR", "error": str(exc)}
+        try:
+            out["incoming_replies"] = poll_incoming_gmail_mysql(pool=pool, config=app.config)
+        except Exception as exc:
+            logger.exception("MySQL incoming Gmail poll failed: %s", exc)
+            out["incoming_replies"] = {"status": "ERROR", "error": str(exc)}
+        return out
+
+    mon_repo = MonitoringRepository(pool=pool)
+    acquired, lease = mon_repo.acquire_lease(
+        lease_key=DEFAULT_EMAIL_LEASE_KEY,
+        worker_id=worker_id,
+        lease_seconds=lease_seconds,
+    )
+    if not acquired or lease is None:
+        logger.warning("Another MySQL notification worker holds the lease. Exiting.")
+        return 2
+    token = lease["ownership_token"]
+    gen = int(lease.get("lease_generation") or 0)
+
+    if args.once:
+        try:
+            print(json.dumps(_run_once(), indent=2, default=str))
+            return 0
+        finally:
+            mon_repo.release_lease(
+                lease_key=DEFAULT_EMAIL_LEASE_KEY,
+                worker_id=worker_id,
+                ownership_token=token,
+                lease_generation=gen,
+                worker_state=WORKER_STOPPED,
+            )
+
+    stop_event = threading.Event()
+
+    def _handle_signal(signum, _frame):
+        logger.info("Received signal %s; shutting down MySQL notification worker cleanly.", signum)
+        stop_event.set()
+
+    signal.signal(signal.SIGINT, _handle_signal)
+    signal.signal(signal.SIGTERM, _handle_signal)
+
+    exit_state = WORKER_STOPPED
+    last_error = None
+    try:
+        logger.info("MySQL notification worker started (worker=%s, poll=%ss)", worker_id, poll_seconds)
+        while not stop_event.is_set():
+            mon_repo.renew_lease(
+                lease_key=DEFAULT_EMAIL_LEASE_KEY,
+                worker_id=worker_id,
+                ownership_token=token,
+                lease_generation=gen,
+                lease_seconds=lease_seconds,
+            )
+            summary = _run_once()
+            if (summary.get("email") or {}).get("claimed") or (summary.get("push") or {}).get("claimed"):
+                logger.info("MySQL notification cycle: %s", summary)
+            stop_event.wait(poll_seconds)
+        return 0
+    except Exception as exc:
+        exit_state = WORKER_FAILED
+        last_error = str(exc)
+        logger.exception("MySQL notification worker crashed: %s", exc)
+        return 1
+    finally:
+        mon_repo.release_lease(
+            lease_key=DEFAULT_EMAIL_LEASE_KEY,
+            worker_id=worker_id,
+            ownership_token=token,
+            lease_generation=gen,
+            worker_state=exit_state,
+            last_error=last_error,
+        )
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Dedicated Gmail email notification delivery worker.")
     parser.add_argument("--once", action="store_true", help="Run a single delivery batch and exit.")
@@ -110,6 +212,30 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     app = create_app()
+    if app.config.get("DATABASE_BACKEND") == "mysql":
+        return _run_mysql_notification_worker(app, args)
+
+    from app.services.email_delivery_service import (
+        get_email_delivery_counts,
+        get_email_worker_config,
+        get_email_worker_status_snapshot,
+        process_email_delivery_cycle,
+    )
+    from app.services.gmail_oauth_service import get_gmail_status_snapshot
+    from app.services.incoming_gmail_service import poll_incoming_gmail_replies
+    from app.services.monitoring_service import (
+        acquire_scheduler_lease,
+        release_scheduler_lease,
+    )
+    from app.services.push_delivery_service import (
+        get_push_delivery_counts,
+        get_push_status_snapshot,
+        process_push_delivery_cycle,
+    )
+    from app.services.renewal_agent_service import (
+        process_confirmation_delivery_cycle,
+        process_verification_jobs_cycle,
+    )
 
     if args.status:
         with app.app_context():

@@ -18,59 +18,14 @@ from typing import Any
 
 from flask import Blueprint, current_app, jsonify, render_template, request
 from flask_login import current_user, login_required
-from sqlalchemy import asc, desc, func, or_
-from sqlalchemy.exc import IntegrityError
-
-from app.extensions import db
-from app.models.access import AssetAccessAssignment
-from app.models.asset import Asset
-from app.models.audit import AuditLog
-from app.models.contact import AuthorisedContact, ContactVerificationChallenge
-from app.models.conversation import ConversationLog
-from app.models.monitoring import MonitoringLog
-from app.models.notification import NotificationLog
-from app.models.pending import (
-    OPEN_PENDING_STATUSES,
-    TERMINAL_PENDING_STATUSES,
-    PendingStatus,
-    PendingUpdate,
-)
-from app.models.renewal import RenewalEvent, RenewalType
-from app.models.setting import get_setting_value
-from app.models.user import ADMIN_ROLES, VIEW_ROLES
-from app.models.workbook import WorkbookState
-from app.services.authorization_service import (
-    ALLOWED_CONTACT_ROLES,
-    PERM_APPROVE_UPDATES,
-    PERM_SUBMIT_UPDATE,
-    PERM_USE_AGENT,
-    filter_assets_for_user,
-    filter_pending_for_user,
-    filter_renewals_for_user,
-    get_permitted_asset_codes_for_user,
-    user_can_access_asset,
-    user_has_all_assets,
-    user_has_permission,
-)
+from app.security.auth_user import ADMIN_ROLES, VIEW_ROLES
 from app.services.comparison_service import (
+    OPEN_PENDING_STATUSES as _CMP_OPEN_PENDING_STATUSES,
     build_pending_comparison_map,
     compare_field_change,
     is_self_approval as _cmp_is_self_approval,
     resolve_target_asset_field,
 )
-from app.services.domain_renewal_service import (
-    DomainRenewalError,
-    approve_domain_renewal,
-    cancel_domain_renewal,
-    reject_domain_renewal,
-)
-from app.services.retention_service import (
-    get_retention_overview,
-    prevent_expired_record_access,
-    record_audit_event,
-    stamp_retention_fields,
-)
-from app.services.ssl_reader_service import SslReaderError, get_ssl_inventory
 from app.services.status_service import (
     STATUS_ACTIVE,
     STATUS_EXPIRED,
@@ -81,27 +36,109 @@ from app.services.status_service import (
     get_configured_threshold_days,
     refresh_asset_status_fields,
 )
-from app.services.verification_service import (
-    VerificationError,
-    get_delivery_status_flags,
-    normalize_email,
-    normalize_phone,
-    request_channel_verification,
-    verify_email_token,
-    verify_phone_otp,
-)
-from app.services.workbook_service import (
-    NO_ACTIVE_WORKBOOK_MESSAGE,
-    WorkbookError,
-    get_active_workbook,
-    get_status_snapshot,
-    redact_workbook_summary_for_viewer,
-    require_active_workbook,
-)
 from app.utils.security import require_roles
 from app.utils.time_utils import IST, ensure_utc, to_ist_display, utc_now
 
 dashboard_bp = Blueprint("dashboard", __name__)
+
+_LEGACY_SQLITE_DEPS_LOADED = False
+
+
+def _is_mysql_mode() -> bool:
+    return current_app.config.get("DATABASE_BACKEND") == "mysql"
+
+
+def _mysql_pool():
+    pool = current_app.extensions.get("mysql_pool")
+    if pool is None:
+        raise RuntimeError("MySQL connection pool is not initialized. Refusing to fall back to SQLite.")
+    return pool
+
+
+def _user_has_permission_active(user: Any, permission: str) -> bool:
+    if _is_mysql_mode():
+        from app.services.authorization_mysql_service import user_has_permission as _uhp_mysql
+
+        return _uhp_mysql(user, permission)
+    return user_has_permission(user, permission)
+
+
+def _load_legacy_sqlite_deps() -> None:
+    """Lazily bind legacy SQLAlchemy/ORM symbols ONLY when running on SQLite backend."""
+    global _LEGACY_SQLITE_DEPS_LOADED
+    if _LEGACY_SQLITE_DEPS_LOADED:
+        return
+    from sqlalchemy import asc, desc, func, or_
+    from sqlalchemy.exc import IntegrityError
+    from app.extensions import db
+    from app.models.access import AssetAccessAssignment
+    from app.models.asset import Asset
+    from app.models.audit import AuditLog
+    from app.models.contact import AuthorisedContact, ContactVerificationChallenge
+    from app.models.conversation import ConversationLog
+    from app.models.monitoring import MonitoringLog
+    from app.models.notification import NotificationLog
+    from app.models.pending import (
+        OPEN_PENDING_STATUSES,
+        TERMINAL_PENDING_STATUSES,
+        PendingStatus,
+        PendingUpdate,
+    )
+    from app.models.renewal import RenewalEvent, RenewalType
+    from app.models.setting import get_setting_value
+    from app.models.workbook import WorkbookState
+    from app.services.authorization_service import (
+        ALLOWED_CONTACT_ROLES,
+        PERM_APPROVE_UPDATES,
+        PERM_SUBMIT_UPDATE,
+        PERM_USE_AGENT,
+        filter_assets_for_user,
+        filter_pending_for_user,
+        filter_renewals_for_user,
+        get_permitted_asset_codes_for_user,
+        user_can_access_asset,
+        user_has_all_assets,
+        user_has_permission,
+    )
+    from app.services.domain_renewal_service import (
+        DomainRenewalError,
+        approve_domain_renewal,
+        cancel_domain_renewal,
+        reject_domain_renewal,
+    )
+    from app.services.retention_service import (
+        get_retention_overview,
+        prevent_expired_record_access,
+        record_audit_event,
+        stamp_retention_fields,
+    )
+    from app.services.ssl_reader_service import SslReaderError, get_ssl_inventory
+    from app.services.verification_service import (
+        VerificationError,
+        get_delivery_status_flags,
+        normalize_email,
+        normalize_phone,
+        request_channel_verification,
+        verify_email_token,
+        verify_phone_otp,
+    )
+    from app.services.workbook_service import (
+        NO_ACTIVE_WORKBOOK_MESSAGE,
+        WorkbookError,
+        get_active_workbook,
+        get_status_snapshot,
+        redact_workbook_summary_for_viewer,
+        require_active_workbook,
+    )
+
+    globals().update(locals())
+    _LEGACY_SQLITE_DEPS_LOADED = True
+
+
+@dashboard_bp.before_request
+def _ensure_dashboard_backend_deps():
+    if not _is_mysql_mode():
+        _load_legacy_sqlite_deps()
 
 _ALLOWED_ASSET_SCOPE_MODES = {"ASSIGNED_ONLY", "ALL"}
 _ALLOWED_ACCESS_LEVELS = {"READ", "SUBMIT", "MANAGE"}
@@ -273,7 +310,7 @@ def pending_page():
     return render_template(
         "dashboard/pending.html",
         can_manage=current_user.role in ADMIN_ROLES,
-        can_submit=user_has_permission(current_user, PERM_SUBMIT_UPDATE),
+        can_submit=_user_has_permission_active(current_user, "SUBMIT_UPDATE"),
         current_user_id=current_user.id,
     )
 
@@ -290,7 +327,7 @@ def ssl_page():
     return render_template(
         "dashboard/ssl.html",
         can_manage=current_user.role in ADMIN_ROLES,
-        can_inspect=user_has_permission(current_user, PERM_SUBMIT_UPDATE),
+        can_inspect=_user_has_permission_active(current_user, "SUBMIT_UPDATE"),
     )
 
 
@@ -300,8 +337,8 @@ def domains_page():
     return render_template(
         "dashboard/domains.html",
         can_manage=current_user.role in ADMIN_ROLES,
-        can_submit=user_has_permission(current_user, PERM_SUBMIT_UPDATE),
-        can_approve=user_has_permission(current_user, PERM_APPROVE_UPDATES),
+        can_submit=_user_has_permission_active(current_user, "SUBMIT_UPDATE"),
+        can_approve=_user_has_permission_active(current_user, "APPROVE_UPDATES"),
     )
 
 
@@ -316,7 +353,7 @@ def chat_page():
     return render_template(
         "dashboard/chat.html",
         can_manage=current_user.role in ADMIN_ROLES,
-        can_send_messages=user_has_permission(current_user, PERM_USE_AGENT),
+        can_send_messages=_user_has_permission_active(current_user, "USE_AGENT"),
         message_max_length=current_app.config.get("MESSAGE_MAX_LENGTH", 2000),
         ai_configured=is_gemini_configured(current_app.config.get("GEMINI_API_KEY", "")),
         chat_model=model,
@@ -359,6 +396,17 @@ def settings_page():
 @dashboard_bp.route("/api/dashboard/overview", methods=["GET"])
 @require_roles(*VIEW_ROLES)
 def api_overview():
+    if _is_mysql_mode():
+        from app.services.dashboard_mysql_service import get_overview_payload_mysql
+
+        return jsonify(
+            get_overview_payload_mysql(
+                pool=_mysql_pool(),
+                config=current_app.config,
+                user=current_user,
+                request_url=request.url,
+            )
+        )
     is_admin = current_user.role in ADMIN_ROLES
     threshold_days = get_configured_threshold_days()
     retention = get_retention_overview(include_counts=is_admin)
@@ -812,8 +860,8 @@ def _load_accessible_assets_map(wb_id: str, asset_codes: set[str]) -> dict[str, 
 @dashboard_bp.route("/api/pending", methods=["GET"])
 @require_roles(*VIEW_ROLES)
 def api_pending_list():
-    pool = _mysql_pool()
-    if pool is not None:
+    if _is_mysql_mode():
+        pool = _mysql_pool()
         from app.repositories.asset_access_repository import AssetAccessRepository
         from app.repositories.asset_repository import AssetRepository
         from app.repositories.pending_update_repository import PendingUpdateRepository
@@ -855,7 +903,7 @@ def api_pending_list():
 
         can_approve_any = user_has_permission_mysql(current_user, MYSQL_PERM_APPROVE)
         can_submit_any = user_has_permission_mysql(current_user, MYSQL_PERM_SUBMIT)
-        open_rows = [r for r in all_rows if r.get("processing_status") in OPEN_PENDING_STATUSES]
+        open_rows = [r for r in all_rows if r.get("processing_status") in _CMP_OPEN_PENDING_STATUSES]
 
         comp_map = build_pending_comparison_map(
             all_rows,
@@ -1089,8 +1137,8 @@ def api_pending_list():
 @dashboard_bp.route("/api/pending/<int:pending_id>", methods=["GET"])
 @require_roles(*VIEW_ROLES)
 def api_pending_detail(pending_id: int):
-    pool = _mysql_pool()
-    if pool is not None:
+    if _is_mysql_mode():
+        pool = _mysql_pool()
         from app.repositories.asset_access_repository import AssetAccessRepository
         from app.repositories.asset_repository import AssetRepository
         from app.repositories.pending_update_repository import PendingUpdateRepository
@@ -1466,8 +1514,8 @@ def _apply_pending_field_to_asset(asset: Asset, pending: PendingUpdate, workbook
 @dashboard_bp.route("/api/pending/<int:pending_id>/action", methods=["POST"])
 @require_roles(*VIEW_ROLES)
 def api_pending_action(pending_id: int):
-    pool = _mysql_pool()
-    if pool is not None:
+    if _is_mysql_mode():
+        pool = _mysql_pool()
         from app.services.audit_mysql_service import build_audit_callback
         from app.services.authorization_mysql_service import (
             PERM_APPROVE_UPDATES as MYSQL_PERM_APPROVE,
@@ -1770,6 +1818,22 @@ def api_pending_action(pending_id: int):
 @dashboard_bp.route("/api/renewals", methods=["GET"])
 @require_roles(*VIEW_ROLES)
 def api_renewals():
+    if _is_mysql_mode():
+        from app.services.dashboard_mysql_service import get_renewals_payload_mysql
+
+        data = get_renewals_payload_mysql(
+            pool=_mysql_pool(),
+            user=current_user,
+            renewal_type=request.args.get("renewal_type", "").upper().strip(),
+            q=_clean_search_query(request.args.get("q")),
+            sort_dir=request.args.get("dir", "desc").strip().lower(),
+            page=_safe_int_param("page", 1, 1, 1000),
+            per_page=_safe_int_param("per_page", 25, 1, 100),
+        )
+        if not data.get("has_active_workbook", False):
+            return jsonify(data), 423
+        return jsonify(data)
+
     try:
         wb = require_active_workbook()
     except WorkbookError as exc:
@@ -1859,6 +1923,20 @@ def api_renewals():
 @dashboard_bp.route("/api/domains", methods=["GET"])
 @require_roles(*VIEW_ROLES)
 def api_domains():
+    if _is_mysql_mode():
+        from app.services.dashboard_mysql_service import get_domains_payload_mysql
+
+        data = get_domains_payload_mysql(
+            pool=_mysql_pool(),
+            config=current_app.config,
+            user=current_user,
+            status_filter=request.args.get("status", "").strip(),
+            q=_clean_search_query(request.args.get("q")),
+        )
+        if not data.get("has_active_workbook", False):
+            return jsonify(data), 423
+        return jsonify(data)
+
     try:
         wb = require_active_workbook()
     except WorkbookError as exc:
@@ -1948,6 +2026,19 @@ def api_ssl():
         "expiring": request.args.get("expiring", "").strip(),
         "failed": request.args.get("failed", "").strip(),
     }
+    if _is_mysql_mode():
+        from app.services.dashboard_mysql_service import get_ssl_payload_mysql
+
+        data = get_ssl_payload_mysql(
+            pool=_mysql_pool(),
+            config=current_app.config,
+            user=current_user,
+            filters=filters,
+        )
+        if not data.get("has_active_workbook", False):
+            return jsonify(data), 423
+        return jsonify(data)
+
     try:
         return jsonify(get_ssl_inventory(current_user, filters))
     except SslReaderError as exc:
@@ -1999,6 +2090,11 @@ def _replace_contact_asset_assignments(
 @dashboard_bp.route("/api/contacts", methods=["GET"])
 @require_roles(*ADMIN_ROLES)
 def api_contacts_list():
+    if _is_mysql_mode():
+        from app.services.contact_mysql_service import list_contacts_mysql
+
+        return jsonify(list_contacts_mysql(pool=_mysql_pool(), config=current_app.config))
+
     rows = (
         prevent_expired_record_access(AuthorisedContact.query, AuthorisedContact)
         .order_by(desc(AuthorisedContact.created_at))
@@ -2016,6 +2112,18 @@ def api_contacts_list():
 @dashboard_bp.route("/api/contacts/<int:contact_id>", methods=["GET"])
 @require_roles(*ADMIN_ROLES)
 def api_contacts_detail(contact_id: int):
+    if _is_mysql_mode():
+        from app.services.contact_mysql_service import ContactMySQLError, get_contact_detail_mysql
+
+        try:
+            return jsonify(
+                get_contact_detail_mysql(
+                    pool=_mysql_pool(), contact_id=contact_id, config=current_app.config
+                )
+            )
+        except ContactMySQLError as exc:
+            return jsonify({"error": str(exc)}), exc.status_code
+
     contact = prevent_expired_record_access(
         AuthorisedContact.query.filter_by(id=contact_id), AuthorisedContact
     ).first()
@@ -2047,6 +2155,16 @@ def api_contacts_create():
     payload, json_err = _get_json_dict()
     if json_err:
         return jsonify({"error": json_err}), 400
+
+    if _is_mysql_mode():
+        from app.services.contact_mysql_service import ContactMySQLError, create_contact_mysql
+
+        try:
+            return jsonify(
+                create_contact_mysql(pool=_mysql_pool(), payload=payload, actor=current_user)
+            ), 201
+        except ContactMySQLError as exc:
+            return jsonify({"error": str(exc)}), exc.status_code
 
     name = str(payload.get("contact_name", "")).strip()
     role = str(payload.get("role", "NOTIFY_ONLY")).upper().strip()
@@ -2130,6 +2248,24 @@ def api_contacts_create():
 @dashboard_bp.route("/api/contacts/<int:contact_id>", methods=["PATCH"])
 @require_roles(*ADMIN_ROLES)
 def api_contacts_update(contact_id: int):
+    if _is_mysql_mode():
+        payload, json_err = _get_json_dict()
+        if json_err:
+            return jsonify({"error": json_err}), 400
+        from app.services.contact_mysql_service import ContactMySQLError, update_contact_mysql
+
+        try:
+            return jsonify(
+                update_contact_mysql(
+                    pool=_mysql_pool(),
+                    contact_id=contact_id,
+                    payload=payload,
+                    actor=current_user,
+                )
+            )
+        except ContactMySQLError as exc:
+            return jsonify({"error": str(exc)}), exc.status_code
+
     contact = prevent_expired_record_access(
         AuthorisedContact.query.filter_by(id=contact_id), AuthorisedContact
     ).first()
@@ -2307,6 +2443,18 @@ def api_contacts_update(contact_id: int):
 @dashboard_bp.route("/api/contacts/<int:contact_id>/enable", methods=["POST"])
 @require_roles(*ADMIN_ROLES)
 def api_contacts_enable(contact_id: int):
+    if _is_mysql_mode():
+        from app.services.contact_mysql_service import ContactMySQLError, enable_contact_mysql
+
+        try:
+            return jsonify(
+                enable_contact_mysql(
+                    pool=_mysql_pool(), contact_id=contact_id, actor=current_user
+                )
+            )
+        except ContactMySQLError as exc:
+            return jsonify({"error": str(exc)}), exc.status_code
+
     contact = prevent_expired_record_access(
         AuthorisedContact.query.filter_by(id=contact_id), AuthorisedContact
     ).first()
@@ -2335,6 +2483,24 @@ def api_contacts_enable(contact_id: int):
 @dashboard_bp.route("/api/contacts/<int:contact_id>/disable", methods=["POST"])
 @require_roles(*ADMIN_ROLES)
 def api_contacts_disable(contact_id: int):
+    if _is_mysql_mode():
+        payload, json_err = _get_json_dict()
+        if json_err:
+            return jsonify({"error": json_err}), 400
+        from app.services.contact_mysql_service import ContactMySQLError, disable_contact_mysql
+
+        try:
+            return jsonify(
+                disable_contact_mysql(
+                    pool=_mysql_pool(),
+                    contact_id=contact_id,
+                    payload=payload,
+                    actor=current_user,
+                )
+            )
+        except ContactMySQLError as exc:
+            return jsonify({"error": str(exc)}), exc.status_code
+
     contact = prevent_expired_record_access(
         AuthorisedContact.query.filter_by(id=contact_id), AuthorisedContact
     ).first()
@@ -2391,6 +2557,24 @@ def api_contacts_disable(contact_id: int):
 @dashboard_bp.route("/api/contacts/<int:contact_id>/assets", methods=["POST"])
 @require_roles(*ADMIN_ROLES)
 def api_contacts_assign_assets(contact_id: int):
+    if _is_mysql_mode():
+        payload, json_err = _get_json_dict()
+        if json_err:
+            return jsonify({"error": json_err}), 400
+        from app.services.contact_mysql_service import ContactMySQLError, assign_contact_assets_mysql
+
+        try:
+            return jsonify(
+                assign_contact_assets_mysql(
+                    pool=_mysql_pool(),
+                    contact_id=contact_id,
+                    payload=payload,
+                    actor=current_user,
+                )
+            )
+        except ContactMySQLError as exc:
+            return jsonify({"error": str(exc)}), exc.status_code
+
     contact = prevent_expired_record_access(
         AuthorisedContact.query.filter_by(id=contact_id), AuthorisedContact
     ).first()
@@ -2435,6 +2619,32 @@ def api_contacts_assign_assets(contact_id: int):
 @dashboard_bp.route("/api/contacts/<int:contact_id>/verify/request", methods=["POST"])
 @require_roles(*ADMIN_ROLES)
 def api_contacts_verify_request(contact_id: int):
+    if _is_mysql_mode():
+        payload, json_err = _get_json_dict()
+        if json_err:
+            return jsonify({"error": json_err}), 400
+        channel = str(payload.get("channel", "")).upper().strip()
+        replacement_value = payload.get("replacement_value")
+        if replacement_value is not None and not isinstance(replacement_value, str):
+            return jsonify({"error": "replacement_value must be a string."}), 400
+        from app.services.contact_mysql_service import (
+            ContactMySQLError,
+            request_channel_verification_mysql,
+        )
+
+        try:
+            result = request_channel_verification_mysql(
+                pool=_mysql_pool(),
+                contact_id=contact_id,
+                channel=channel,
+                actor=current_user,
+                config=current_app.config,
+                replacement_value=replacement_value,
+            )
+            return jsonify(result), 201
+        except ContactMySQLError as exc:
+            return jsonify({"error": str(exc)}), exc.status_code
+
     contact = prevent_expired_record_access(
         AuthorisedContact.query.filter_by(id=contact_id), AuthorisedContact
     ).first()
@@ -2466,6 +2676,26 @@ def api_contacts_verify_request(contact_id: int):
 @dashboard_bp.route("/api/contacts/<int:contact_id>/verify/phone", methods=["POST"])
 @require_roles(*ADMIN_ROLES)
 def api_contacts_verify_phone(contact_id: int):
+    if _is_mysql_mode():
+        payload, json_err = _get_json_dict()
+        if json_err:
+            return jsonify({"error": json_err}), 400
+        raw_otp = str(payload.get("otp", "")).strip()
+        from app.services.contact_mysql_service import ContactMySQLError, verify_phone_otp_mysql
+
+        try:
+            return jsonify(
+                verify_phone_otp_mysql(
+                    pool=_mysql_pool(),
+                    contact_id=contact_id,
+                    raw_otp=raw_otp,
+                    actor=current_user,
+                    config=current_app.config,
+                )
+            )
+        except ContactMySQLError as exc:
+            return jsonify({"error": str(exc)}), exc.status_code
+
     contact = prevent_expired_record_access(
         AuthorisedContact.query.filter_by(id=contact_id), AuthorisedContact
     ).first()
@@ -2512,6 +2742,45 @@ def api_verify_email():
             return jsonify({"error": json_err}), 400
         raw_token = str(payload.get("token", "")).strip()
 
+    if _is_mysql_mode():
+        from app.services.contact_mysql_service import ContactMySQLError, verify_email_token_mysql
+
+        try:
+            contact_dict = verify_email_token_mysql(
+                pool=_mysql_pool(),
+                raw_token=raw_token,
+                actor_email="email_token_holder",
+                config=current_app.config,
+            )
+            cname = contact_dict.get("contact_name") or ""
+            if is_form:
+                return render_template(
+                    "auth/verify_email.html",
+                    token="",
+                    result=f"Email address verified successfully for {cname}.",
+                    error=None,
+                )
+            return jsonify(
+                {
+                    "verified": True,
+                    "channel": "EMAIL",
+                    "contact_name": cname,
+                    "message": "Email address verified successfully.",
+                }
+            )
+        except ContactMySQLError as exc:
+            if is_form:
+                return (
+                    render_template(
+                        "auth/verify_email.html",
+                        token="",
+                        result=None,
+                        error=str(exc),
+                    ),
+                    exc.status_code,
+                )
+            return jsonify({"verified": False, "error": str(exc)}), exc.status_code
+
     try:
         contact = verify_email_token(raw_token, actor_email="email_token_holder")
         if is_form:
@@ -2546,6 +2815,14 @@ def api_verify_email():
 @dashboard_bp.route("/api/contacts/<int:contact_id>/activity", methods=["GET"])
 @require_roles(*ADMIN_ROLES)
 def api_contacts_activity(contact_id: int):
+    if _is_mysql_mode():
+        from app.services.contact_mysql_service import ContactMySQLError, get_contact_activity_mysql
+
+        try:
+            return jsonify(get_contact_activity_mysql(pool=_mysql_pool(), contact_id=contact_id))
+        except ContactMySQLError as exc:
+            return jsonify({"error": str(exc)}), exc.status_code
+
     contact = prevent_expired_record_access(
         AuthorisedContact.query.filter_by(id=contact_id), AuthorisedContact
     ).first()
@@ -2577,6 +2854,11 @@ def api_contacts_activity(contact_id: int):
 @dashboard_bp.route("/api/access/assets-catalog", methods=["GET"])
 @require_roles(*ADMIN_ROLES)
 def api_access_assets_catalog():
+    if _is_mysql_mode():
+        from app.services.dashboard_mysql_service import get_access_assets_catalog_mysql
+
+        return jsonify(get_access_assets_catalog_mysql(pool=_mysql_pool()))
+
     active_wb = get_active_workbook()
     if active_wb is None:
         return jsonify({"has_active_workbook": False, "items": []})
@@ -2607,6 +2889,21 @@ def api_notifications():
     summary_only = request.args.get("summary_only", "").strip() == "1"
     status_filter = request.args.get("status", "").upper().strip()
     channel_filter = request.args.get("channel", "").upper().strip()
+
+    if _is_mysql_mode():
+        from app.services.dashboard_mysql_service import get_notifications_payload_mysql
+
+        return jsonify(
+            get_notifications_payload_mysql(
+                pool=_mysql_pool(),
+                config=current_app.config,
+                user=current_user,
+                summary_only=summary_only,
+                status_filter=status_filter,
+                channel_filter=channel_filter,
+                request_url=request.url,
+            )
+        )
 
     active_wb = get_active_workbook()
     counts = {"SENT": 0, "DELIVERED": 0, "FAILED": 0, "PENDING": 0, "CANCELLED": 0}
@@ -2692,6 +2989,11 @@ def api_audit():
     tab = request.args.get("tab", "audit").strip().lower()
     q = _clean_search_query(request.args.get("q"))
 
+    if _is_mysql_mode():
+        from app.services.dashboard_mysql_service import get_audit_payload_mysql
+
+        return jsonify(get_audit_payload_mysql(pool=_mysql_pool(), tab=tab, q=q))
+
     if tab == "conversations":
         query = prevent_expired_record_access(ConversationLog.query, ConversationLog)
         if q:
@@ -2731,6 +3033,17 @@ def api_audit():
 @dashboard_bp.route("/api/settings", methods=["GET"])
 @require_roles(*VIEW_ROLES)
 def api_settings():
+    if _is_mysql_mode():
+        from app.services.dashboard_mysql_service import get_settings_payload_mysql
+
+        return jsonify(
+            get_settings_payload_mysql(
+                pool=_mysql_pool(),
+                config=current_app.config,
+                user=current_user,
+                request_url=request.url,
+            )
+        )
     is_admin = current_user.role in ADMIN_ROLES
     snapshot = get_status_snapshot(include_admin_details=is_admin)
     retention = get_retention_overview(include_counts=is_admin)
@@ -2793,9 +3106,46 @@ def api_settings():
     )
 
 
+@dashboard_bp.route("/api/admin/health", methods=["GET"])
+@require_roles(*ADMIN_ROLES)
+def api_admin_health():
+    """Additive admin-only operational health view across scheduler, workers, jobs, Gmail, Firebase, and Push."""
+    if not _is_mysql_mode():
+        return jsonify({"error": "Admin health endpoint requires DATABASE_BACKEND=mysql.", "code": "MYSQL_REQUIRED"}), 409
+    from app.services.dashboard_mysql_service import get_admin_health_summary_mysql
+
+    return jsonify(get_admin_health_summary_mysql(pool=_mysql_pool(), config=current_app.config))
+
+
 @dashboard_bp.route("/api/chat", methods=["POST"])
 @require_roles(*VIEW_ROLES)
 def api_chat():
+    if _is_mysql_mode():
+        from app.services.chat_mysql_service import ChatMySQLError, intake_user_message_mysql
+        from app.services.workbook_mysql_service import WorkbookMySQLError, require_active_workbook_mysql
+
+        pool = _mysql_pool()
+        try:
+            require_active_workbook_mysql(pool=pool)
+        except WorkbookMySQLError as exc:
+            return jsonify({"error": str(exc), "has_active_workbook": False}), exc.status_code
+
+        payload = request.get_json(silent=True)
+        if not isinstance(payload, dict):
+            return jsonify({"error": "Request body must be a valid JSON object."}), 400
+        try:
+            result = intake_user_message_mysql(
+                pool=pool,
+                user=current_user,
+                payload=payload,
+                gemini_api_key=current_app.config.get("GEMINI_API_KEY", ""),
+                gemini_model=current_app.config.get("GEMINI_CHAT_MODEL", "gemini-helium"),
+                retention_days=int(current_app.config.get("RETENTION_DAYS", 10) or 10),
+            )
+            return jsonify({**result, "configured": bool(result.get("ai_configured"))}), 201
+        except ChatMySQLError as exc:
+            return jsonify({"configured": False, "error": str(exc), "outcome": exc.outcome}), exc.status_code
+
     from app.services.message_service import MessageError, intake_user_message, validate_request_size
 
     try:

@@ -33,17 +33,6 @@ from app.services.monitoring_core import (
     compute_next_scheduled_run_utc,
     parse_monitoring_time,
 )
-from app.services.monitoring_service import (
-    MonitoringError,
-    acquire_scheduler_lease,
-    check_catchup_due,
-    get_scheduler_config,
-    get_scheduler_status_snapshot,
-    release_scheduler_lease,
-    renew_scheduler_lease,
-    run_monitoring_cycle,
-    verify_lease_ownership,
-)
 from app.utils.time_utils import utc_now
 
 logging.basicConfig(
@@ -66,6 +55,12 @@ def _execute_scheduled_job(
     stop_event: threading.Event | None = None,
     slot_date=None,
 ) -> None:
+    from app.services.monitoring_service import (
+        MonitoringError,
+        run_monitoring_cycle,
+        verify_lease_ownership,
+    )
+
     with app.app_context():
         if not verify_lease_ownership(
             worker_id, ownership_token=ownership_token, lease_generation=lease_generation
@@ -111,6 +106,8 @@ def _start_heartbeat_thread(
     interval_sec: int,
 ) -> threading.Thread:
     def _loop():
+        from app.services.monitoring_service import renew_scheduler_lease
+
         while not stop_event.wait(interval_sec):
             try:
                 with app.app_context():
@@ -201,6 +198,8 @@ def _run_with_stdlib_loop(
         worker_id,
         lease_generation,
     )
+    from app.services.monitoring_service import check_catchup_due
+
     while not stop_event.is_set():
         now = utc_now()
         with app.app_context():
@@ -404,6 +403,14 @@ def main(argv: list[str] | None = None) -> int:
 
     if get_database_backend() == "mysql":
         return _run_mysql_scheduler(args)
+
+    from app.services.monitoring_service import (
+        acquire_scheduler_lease,
+        check_catchup_due,
+        get_scheduler_config,
+        get_scheduler_status_snapshot,
+        release_scheduler_lease,
+    )
 
     app = create_app()
 

@@ -318,6 +318,41 @@ class CustomFieldRepository(BaseRepository):
         )
         return self.fetch_all(sql, (*ids, ts, ts), connection=connection)
 
+    def get_values_map_for_assets(
+        self,
+        asset_ids: Sequence[int],
+        *,
+        approved_only: bool = False,
+        now: dt.datetime | None = None,
+        connection: Any | None = None,
+    ) -> dict[int, dict[str, Any]]:
+        """Return `{asset_id: {field_key: display_value}}` map for AI chat context and UI."""
+        rows = self.get_values_for_assets(
+            asset_ids,
+            approved_only=approved_only,
+            now=now,
+            connection=connection,
+        )
+        mapping: dict[int, dict[str, Any]] = {}
+        for row in rows:
+            aid = int(row["asset_id"])
+            key = str(row.get("field_key") or "").strip()
+            if not key:
+                continue
+            val: Any = row.get("value_text")
+            if val is None and row.get("value_number") is not None:
+                val = row.get("value_number")
+            elif val is None and row.get("value_date") is not None:
+                val = row.get("value_date").isoformat() if hasattr(row.get("value_date"), "isoformat") else str(row.get("value_date"))
+            elif val is None and row.get("value_datetime_iso") is not None:
+                val = row.get("value_datetime_iso")
+            elif val is None and row.get("value_bool") is not None:
+                val = bool(row.get("value_bool"))
+            elif val is None:
+                val = row.get("value_raw")
+            mapping.setdefault(aid, {})[key] = val
+        return mapping
+
     def list_values_for_definition(
         self,
         field_definition_id: int,

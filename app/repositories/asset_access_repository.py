@@ -13,7 +13,7 @@ from app.repositories.base_repository import BaseRepository
 from database.exceptions import DatabaseQueryError
 
 ASSET_ACCESS_TABLE = "asset_access_assignments"
-ALLOWED_ACCESS_LEVELS = frozenset({"READ", "UPDATE", "APPROVE", "MANAGE"})
+ALLOWED_ACCESS_LEVELS = frozenset({"READ", "SUBMIT", "UPDATE", "APPROVE", "MANAGE"})
 
 
 def _to_naive_utc(value: dt.datetime | None) -> dt.datetime | None:
@@ -271,6 +271,15 @@ class AssetAccessRepository(BaseRepository):
     ) -> int:
         sql = f"DELETE FROM `{ASSET_ACCESS_TABLE}` WHERE `user_id` = %s"
         return self.execute(sql, (int(user_id),), connection=connection)
+
+    def revoke_all_for_contact(
+        self,
+        contact_id: int,
+        *,
+        connection: Any | None = None,
+    ) -> int:
+        sql = f"DELETE FROM `{ASSET_ACCESS_TABLE}` WHERE `contact_id` = %s"
+        return self.execute(sql, (int(contact_id),), connection=connection)
 
     def delete_by_asset(
         self,

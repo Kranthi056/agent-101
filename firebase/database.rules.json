@@ -1,0 +1,22 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        "events": {
+          ".read": "auth != null && auth.uid === $uid && auth.token.revoked !== true",
+          ".write": false,
+          "$eventId": {
+            ".read": "auth != null && auth.uid === $uid && auth.token.revoked !== true",
+            ".write": false
+          }
+        },
+        "presence": {
+          ".read": "auth != null && auth.uid === $uid && auth.token.revoked !== true",
+          ".write": "auth != null && auth.uid === $uid && auth.token.revoked !== true && newData.hasChildren(['state', 'updated_at']) && (newData.child('state').val() === 'ONLINE' || newData.child('state').val() === 'AWAY' || newData.child('state').val() === 'OFFLINE')"
+        }
+      }
+    }
+  }
+}

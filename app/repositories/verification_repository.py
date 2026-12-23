@@ -198,6 +198,38 @@ class VerificationRepository(BaseRepository):
         )
         return [_decode_case(r) for r in self.fetch_all(sql, (int(asset_id), ts), connection=connection) if r]
 
+    def list_cases_by_workbook(
+        self,
+        workbook_id: str,
+        *,
+        status_filter: str | None = None,
+        renewal_type: str | None = None,
+        limit: int = 100,
+        now: dt.datetime | None = None,
+        connection: Any | None = None,
+    ) -> list[dict[str, Any]]:
+        ts = _now_naive_utc(now)
+        clauses = [
+            "`workbook_id` = %s",
+            "`expires_at` > %s",
+            "`retention_status` = 'ACTIVE'",
+            "`scheduled_deletion_status` <> 'DELETED'",
+        ]
+        params: list[Any] = [workbook_id, ts]
+        if status_filter:
+            clauses.append("`verification_status` = %s")
+            params.append(status_filter.strip().upper())
+        if renewal_type:
+            clauses.append("`renewal_type` = %s")
+            params.append(renewal_type.strip().upper())
+        params.append(max(1, min(int(limit), 500)))
+        sql = (
+            f"SELECT * FROM `{VERIFICATION_CASES_TABLE}` "
+            f"WHERE {' AND '.join(clauses)} "
+            "ORDER BY `created_at` DESC LIMIT %s"
+        )
+        return [_decode_case(r) for r in self.fetch_all(sql, tuple(params), connection=connection) if r]
+
     def claim_case_for_worker(
         self,
         case_id: int,
@@ -280,6 +312,27 @@ class VerificationRepository(BaseRepository):
             "AND `scheduled_deletion_status` <> 'DELETED' LIMIT 1"
         )
         return self.fetch_one(sql, (int(message_id), ts), connection=connection)
+
+    def list_incoming_messages(
+        self,
+        *,
+        limit: int = 100,
+        now: dt.datetime | None = None,
+        connection: Any | None = None,
+    ) -> list[dict[str, Any]]:
+        ts = _now_naive_utc(now)
+        safe_limit = max(1, min(int(limit), 500))
+        sql = (
+            f"SELECT `id`, `gmail_message_id`, `gmail_thread_id`, `sender_email`, `raw_subject`, "
+            "`contact_id`, `auth_result`, `rejection_reason`, `response_category`, "
+            "`matched_workbook_id`, `matched_asset_id`, `renewal_type`, `processing_status`, "
+            "`attachment_rejected_count`, `received_at`, `expires_at`, `retention_status` "
+            f"FROM `{INCOMING_MESSAGES_TABLE}` "
+            "WHERE `expires_at` > %s AND `retention_status` = 'ACTIVE' "
+            "AND `scheduled_deletion_status` <> 'DELETED' "
+            "ORDER BY `received_at` DESC LIMIT %s"
+        )
+        return [r for r in self.fetch_all(sql, (ts, safe_limit), connection=connection) if r]
 
     # --- Renewal Events (strict 10-day retention — NO permanent history!) ---
     def create_renewal_event(

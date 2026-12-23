@@ -222,6 +222,29 @@ class BaseConfig:
     CHAT_JOB_POLL_SECONDS: int = max(2, min(int(os.getenv("CHAT_JOB_POLL_SECONDS", "5")), 60))
     CHAT_JOB_LEASE_SECONDS: int = max(30, min(int(os.getenv("CHAT_JOB_LEASE_SECONDS", "90")), 600))
 
+    # Gmail polling & optional local token path (Phase 4.5 — no secrets embedded)
+    GMAIL_TOKEN_STORAGE_PATH: str = os.getenv("GMAIL_TOKEN_STORAGE_PATH", "").strip()
+    GMAIL_POLL_INTERVAL_SECONDS: int = max(
+        60, min(int(os.getenv("GMAIL_POLL_INTERVAL_SECONDS", "300")), 3600)
+    )
+    GMAIL_ATTACHMENT_MAX_BYTES: int = max(
+        1024, min(int(os.getenv("GMAIL_ATTACHMENT_MAX_BYTES", "1048576")), 5 * 1024 * 1024)
+    )
+
+    # Firebase Admin SDK, Auth custom-token bridge, RTDB & FCM (Phase 4.6-4.7 — manual config)
+    FIREBASE_PROJECT_ID: str = os.getenv("FIREBASE_PROJECT_ID", "").strip()
+    FIREBASE_SERVICE_ACCOUNT_PATH: str = os.getenv("FIREBASE_SERVICE_ACCOUNT_PATH", "").strip()
+    FIREBASE_DATABASE_URL: str = os.getenv("FIREBASE_DATABASE_URL", "").strip()
+    FIREBASE_WEB_API_KEY: str = os.getenv("FIREBASE_WEB_API_KEY", "").strip()
+    FIREBASE_WEB_AUTH_DOMAIN: str = os.getenv("FIREBASE_WEB_AUTH_DOMAIN", "").strip()
+    FIREBASE_WEB_APP_ID: str = os.getenv("FIREBASE_WEB_APP_ID", "").strip()
+    FIREBASE_WEB_MESSAGING_SENDER_ID: str = os.getenv("FIREBASE_WEB_MESSAGING_SENDER_ID", "").strip()
+    FIREBASE_WEB_STORAGE_BUCKET: str = os.getenv("FIREBASE_WEB_STORAGE_BUCKET", "").strip()
+    FIREBASE_PRESENCE_TTL_SECONDS: int = max(
+        30, min(int(os.getenv("FIREBASE_PRESENCE_TTL_SECONDS", "120")), 600)
+    )
+    FCM_ENABLED: bool = os.getenv("FCM_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
+
     @classmethod
     def ensure_directories(cls) -> None:
         for path in (

@@ -683,6 +683,39 @@ class MonitoringRepository(BaseRepository):
         )
         return self.fetch_all(sql, tuple(params), connection=connection)
 
+    def list_logs_for_workbook(
+        self,
+        workbook_id: str,
+        *,
+        permitted_asset_pks: Sequence[int] | None = None,
+        limit: int = 200,
+        now: dt.datetime | None = None,
+        connection: Any | None = None,
+    ) -> list[dict[str, Any]]:
+        """List active non-expired monitoring logs scoped to workbook and permitted asset PKs."""
+        if permitted_asset_pks is not None and not permitted_asset_pks:
+            return []
+        ts = _now_naive_utc(now)
+        clauses = [
+            "`workbook_id` = %s",
+            "`expires_at` > %s",
+            "`retention_status` = 'ACTIVE'",
+            "`scheduled_deletion_status` <> 'DELETED'",
+        ]
+        params: list[Any] = [str(workbook_id), ts]
+        if permitted_asset_pks is not None:
+            ids = [int(i) for i in permitted_asset_pks]
+            ph = ", ".join(["%s"] * len(ids))
+            clauses.append(f"`asset_id` IN ({ph})")
+            params.extend(ids)
+        cap = max(1, min(int(limit or 200), 1000))
+        params.append(cap)
+        sql = (
+            f"SELECT * FROM `{LOGS_TABLE}` WHERE {' AND '.join(clauses)} "
+            "ORDER BY `check_timestamp` DESC, `id` DESC LIMIT %s"
+        )
+        return self.fetch_all(sql, tuple(params), connection=connection)
+
     # ------------------------------------------------------------------
     # Internal Dashboard Reminder Logs (deduplicated)
     # ------------------------------------------------------------------

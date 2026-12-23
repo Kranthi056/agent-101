@@ -64,17 +64,17 @@ class _FakePool:
 
 
 class TestMigrationRunner(unittest.TestCase):
-    def test_repo_migrations_discover_all_32_tables_offline(self):
+    def test_repo_migrations_discover_all_34_tables_offline(self):
         plan = plan_migrations()
-        self.assertEqual(plan["total_files"], 6)
-        self.assertEqual(plan["pending_count"], 6)
+        self.assertEqual(plan["total_files"], 7)
+        self.assertEqual(plan["pending_count"], 7)
         self.assertFalse(plan["has_destructive"])
         total_creates = 0
         for spec in discover_migrations():
             total_creates += sum(
                 1 for s in spec.statements if s.upper().startswith("CREATE TABLE IF NOT EXISTS")
             )
-        self.assertEqual(total_creates, 32)
+        self.assertEqual(total_creates, 34)
 
     def test_split_sql_statements_ignores_comments_and_quoted_semicolons(self):
         sql = """

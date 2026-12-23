@@ -64,17 +64,21 @@ class _FakePool:
 
 
 class TestRetentionMySQLService(unittest.TestCase):
-    def test_covers_all_32_application_tables_and_exempts_schema_migrations(self) -> None:
+    def test_covers_all_34_application_tables_and_exempts_schema_migrations(self) -> None:
         tables = [name for name, _ in RETENTION_TABLE_ORDER]
-        self.assertEqual(len(tables), 32)
-        self.assertEqual(len(set(tables)), 32)
+        self.assertEqual(len(tables), 34)
+        self.assertEqual(len(set(tables)), 34)
         self.assertIn("background_jobs", tables)
+        self.assertIn("firebase_user_mappings", tables)
+        self.assertIn("user_notification_preferences", tables)
         self.assertIn("auth_email_otps", tables)
         self.assertIn("renewal_events", tables)
         self.assertIn("audit_logs", tables)
         self.assertIn("users", tables)
         self.assertNotIn("schema_migrations", tables)
         self.assertIn("schema_migrations", EXEMPT_METADATA_TABLES)
+        self.assertLess(tables.index("firebase_user_mappings"), tables.index("users"))
+        self.assertLess(tables.index("user_notification_preferences"), tables.index("users"))
         # Child-before-parent check
         self.assertLess(tables.index("background_jobs"), tables.index("monitoring_runs"))
         self.assertLess(tables.index("background_jobs"), tables.index("assets"))
@@ -111,7 +115,7 @@ class TestRetentionMySQLService(unittest.TestCase):
         self.assertEqual(result["background_jobs_purged"], 5)
         self.assertEqual(result["total_db_purged"], 14)
         delete_sqls = [sql for sql, _ in cur.queries if sql.startswith("DELETE FROM `")]
-        self.assertEqual(len(delete_sqls), 32)
+        self.assertEqual(len(delete_sqls), 34)
 
 
 if __name__ == "__main__":

@@ -16,7 +16,6 @@ from typing import Any
 from openpyxl import load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
-from app.models.pending import ALLOWED_PENDING_STATUSES, PendingStatus
 from app.services.workbook_mapping_service import (
     CURRENT_HEADER_ALIASES,
     LEGACY_SHEET_MAIN,
@@ -45,6 +44,24 @@ from app.utils.security import UnsafeFileError, validate_xlsx_archive_safety
 
 ALLOWED_UPDATE_TYPES = {"DOMAIN", "SSL", "WEBSITE", "IDENTITY", "OTHER"}
 ALLOWED_RENEWAL_TYPES = {"DOMAIN", "SSL"}
+# Pure-stdlib mirror of app.models.pending.PendingStatus / ALLOWED_PENDING_STATUSES (keeps parser ORM-free)
+_PENDING_STATUS_CONFIRMATION = "PENDING_CONFIRMATION"
+_PENDING_STATUS_VERIFIED = "VERIFIED"
+_PENDING_STATUS_APPLIED = "APPLIED"
+ALLOWED_PENDING_STATUSES = frozenset(
+    {
+        "RECEIVED",
+        "PARSED",
+        "NEEDS_CLARIFICATION",
+        _PENDING_STATUS_CONFIRMATION,
+        "PENDING",
+        _PENDING_STATUS_VERIFIED,
+        "APPROVED",
+        "REJECTED",
+        _PENDING_STATUS_APPLIED,
+        "CANCELLED",
+    }
+)
 
 _DATE_FORMATS = (
     "%Y-%m-%d",
@@ -680,7 +697,7 @@ def validate_and_parse_workbook(
                             )
 
                         # Uploaded records can NEVER self-verify or self-apply
-                        if raw_status in (PendingStatus.VERIFIED.value, PendingStatus.APPLIED.value, "APPROVED"):
+                        if raw_status in (_PENDING_STATUS_VERIFIED, _PENDING_STATUS_APPLIED, "APPROVED"):
                             warnings.append(
                                 {
                                     "sheet": SHEET_PENDING,
@@ -690,11 +707,11 @@ def validate_and_parse_workbook(
                                     ),
                                 }
                             )
-                            status_val = PendingStatus.PENDING_CONFIRMATION.value
+                            status_val = _PENDING_STATUS_CONFIRMATION
                         elif raw_status in ALLOWED_PENDING_STATUSES:
                             status_val = raw_status
                         else:
-                            status_val = PendingStatus.PENDING_CONFIRMATION.value
+                            status_val = _PENDING_STATUS_CONFIRMATION
 
                         start_date, s_err = _parse_date_value(record.get("parsed_renewal_start_date"))
                         if s_err:
