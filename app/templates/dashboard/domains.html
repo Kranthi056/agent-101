@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Domain Records{% endblock %}
+{% block page_heading %}Domain Records{% endblock %}
+
+{% block content %}
+<div class="ri-page-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <div>
+    <h1 class="ri-page-title">Domain Registration Records</h1>
+    <p class="ri-page-subtitle">Registrar, DNS, purchase history, and expiry status managed separately from SSL certificates. Original purchase dates remain immutable.</p>
+  </div>
+  {% if can_submit %}
+  <button id="btnOpenSubmitRenewal" type="button" class="btn btn-primary btn-sm">
+    <i class="bi bi-calendar-plus me-1"></i>Submit Domain Renewal
+  </button>
+  {% endif %}
+</div>
+
+<!-- Status Summary Strip -->
+<div id="domainStatusStrip" class="row g-2 mb-3"></div>
+
+<!-- Filters -->
+<div class="ri-card mb-3">
+  <div class="ri-card-body py-3">
+    <form id="domainsFilterForm" class="row g-2 align-items-end">
+      <div class="col-12 col-md-6">
+        <label for="domainsSearch" class="form-label extra-small text-muted mb-1">Search</label>
+        <input id="domainsSearch" type="search" class="form-control form-control-sm" placeholder="Domain, asset ID, organisation, registrar, DNS provider…">
+      </div>
+      <div class="col-6 col-md-4">
+        <label for="domainsStatusFilter" class="form-label extra-small text-muted mb-1">Domain Status</label>
+        <select id="domainsStatusFilter" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Renewal Upcoming">Renewal Upcoming</option>
+          <option value="Renewal Progress">Renewal Progress</option>
+          <option value="Expired">Expired</option>
+          <option value="Unknown">Unknown</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100">Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="domainsContentHost" data-can-submit="{{ '1' if can_submit else '0' }}">
+  <div class="ri-card">
+    <div class="ri-card-header">
+      <h2 class="ri-card-title">Registered Domains &amp; Subdomains</h2>
+      <span id="domainsTotalBadge" class="badge bg-light text-dark border extra-small">0 domains</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Asset ID</th>
+            <th>Domain / Subdomain</th>
+            <th>Organisation</th>
+            <th>Registrar / DNS</th>
+            <th>Original Purchase</th>
+            <th>Latest Renewal Start</th>
+            <th>Domain Expiry</th>
+            <th>Days Left</th>
+            <th>Domain Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody id="domainsTableBody"></tbody>
+      </table>
+    </div>
+    <div id="domainsEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-globe2"></i>
+      <div class="small">No domain records match the current filter.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Domain Renewal Submission Modal -->
+<div class="modal fade" id="domainRenewalModal" tabindex="-1" aria-labelledby="domainRenewalModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="domainRenewalModalTitle">Submit Domain Renewal for Verification</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="domainRenewalForm">
+        <div class="modal-body">
+          <div class="alert alert-info py-2 px-3 small mb-3">
+            Submitting a renewal creates a <strong>PENDING</strong> verification record. It does <strong>not</strong> modify the verified domain expiry date until an authorised reviewer approves it. SSL expiry dates are unaffected.
+          </div>
+          <div class="row g-3">
+            <div class="col-12 col-md-7">
+              <label for="drAssetSelect" class="form-label small fw-medium">Domain / Asset *</label>
+              <select id="drAssetSelect" class="form-select form-select-sm" required></select>
+            </div>
+            <div class="col-12 col-md-5">
+              <label for="drCurrentExpiry" class="form-label small fw-medium">Current Verified Expiry</label>
+              <input id="drCurrentExpiry" type="text" class="form-control form-control-sm ri-mono bg-light" readonly placeholder="Not recorded">
+            </div>
+
+            <div id="drSubdomainWarning" class="col-12 d-none">
+              <div class="alert alert-warning py-2 px-3 small mb-0">
+                <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Subdomain Notice</div>
+                <div id="drSubdomainWarningText" class="mb-2"></div>
+                <div class="form-check">
+                  <input id="drConfirmIndependent" class="form-check-input" type="checkbox">
+                  <label class="form-check-label" for="drConfirmIndependent">
+                    I confirm this subdomain has its own independent domain registration renewal date.
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label for="drProposedExpiry" class="form-label small fw-medium">Proposed New Expiry Date *</label>
+              <input id="drProposedExpiry" type="date" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="drRenewalDate" class="form-label small fw-medium">Renewal / Transaction Date (optional)</label>
+              <input id="drRenewalDate" type="date" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="drRegistrar" class="form-label small fw-medium">Domain Registrar (optional update)</label>
+              <input id="drRegistrar" type="text" class="form-control form-control-sm" maxlength="200" placeholder="Leave blank if unchanged">
+            </div>
+            <div class="col-8 col-md-4">
+              <label for="drCost" class="form-label small fw-medium">Renewal Cost (optional)</label>
+              <input id="drCost" type="number" step="0.01" min="0" class="form-control form-control-sm" placeholder="e.g., 1499.00">
+            </div>
+            <div class="col-4 col-md-2">
+              <label for="drCurrency" class="form-label small fw-medium">Currency</label>
+              <input id="drCurrency" type="text" class="form-control form-control-sm" maxlength="10" placeholder="INR">
+            </div>
+            <div class="col-12 col-md-4">
+              <label for="drAutoRenew" class="form-label small fw-medium">Auto-Renew (optional)</label>
+              <select id="drAutoRenew" class="form-select form-select-sm">
+                <option value="">Unchanged</option>
+                <option value="Enabled">Enabled</option>
+                <option value="Disabled">Disabled</option>
+                <option value="Unknown">Unknown</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-8">
+              <label for="drTransactionRef" class="form-label small fw-medium">Reference / Transaction ID (optional)</label>
+              <input id="drTransactionRef" type="text" class="form-control form-control-sm" maxlength="120" placeholder="Invoice or registrar order ID">
+            </div>
+            <div class="col-12">
+              <label for="drEvidenceRef" class="form-label small fw-medium">Supporting Evidence / Notes (optional)</label>
+              <input id="drEvidenceRef" type="text" class="form-control form-control-sm" maxlength="500" placeholder="Email subject, ticket ID, or verification note">
+            </div>
+            <div class="col-12">
+              <label for="drRemarks" class="form-label small fw-medium">Submission Remarks (optional)</label>
+              <textarea id="drRemarks" class="form-control form-control-sm" rows="2" maxlength="2000" placeholder="Optional context for reviewer"></textarea>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input id="drMarkInProgress" class="form-check-input" type="checkbox">
+                <label class="form-check-label small" for="drMarkInProgress">
+                  Mark domain status as <strong>Renewal Progress</strong> while awaiting verification (does not change verified expiry date).
+                </label>
+              </div>
+            </div>
+          </div>
+          <div id="drFormError" class="alert alert-danger py-2 small d-none mt-3 mb-0"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitDomainRenewal">Submit for Verification</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/domains.js') }}"></script>
+{% endblock %}

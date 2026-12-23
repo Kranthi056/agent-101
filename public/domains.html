@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="preview-mock-mode">
+  <title>Domain Records — Website, SSL &amp; Domain Renewal Intelligence Agent</title>
+  <meta name="description" content="Monitors website assets, domain expirations, SSL certificates, renewal workflows, pending verifications, and authorised notifications.">
+  <meta property="og:title" content="Website, SSL &amp; Domain Renewal Intelligence Agent">
+  <meta property="og:description" content="Monitors website assets, domain expirations, SSL certificates, renewal workflows, pending verifications, and authorised notifications.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="/static/css/dashboard.css" rel="stylesheet">
+  <link href="/static/css/components.css" rel="stylesheet">
+  <link href="/static/css/responsive.css" rel="stylesheet">
+</head>
+<body>
+  <div class="ri-shell">
+    <!-- Collapsible Desktop Sidebar -->
+    <aside id="riSidebar" class="ri-sidebar" aria-label="Main Navigation">
+      <a href="/overview.html" class="ri-brand">
+        <span class="ri-brand-icon"><i class="bi bi-shield-check"></i></span>
+        <span class="ri-brand-text lh-sm">
+          <span class="d-block fw-semibold small">Renewal Intelligence</span>
+          <span class="d-block text-white-50 extra-small">Website, SSL &amp; Domain</span>
+        </span>
+      </a>
+
+      <div class="ri-nav-section">Monitoring</div>
+      <ul class="ri-nav-list">
+        <li><a href="/overview.html" class="ri-nav-link"><i class="bi bi-speedometer2"></i><span class="ri-label">Overview</span></a></li>
+        <li><a href="/assets.html" class="ri-nav-link"><i class="bi bi-table"></i><span class="ri-label">Current Assets</span></a></li>
+        <li><a href="/workbooks.html" class="ri-nav-link"><i class="bi bi-file-earmark-spreadsheet"></i><span class="ri-label">Workbook Management</span></a></li>
+      </ul>
+      <div class="ri-nav-section">Lifecycle</div>
+      <ul class="ri-nav-list">
+        <li><a href="/pending.html" class="ri-nav-link"><i class="bi bi-hourglass-split"></i><span class="ri-label">Pending Verification</span></a></li>
+        <li><a href="/renewals.html" class="ri-nav-link"><i class="bi bi-clock-history"></i><span class="ri-label">Renewal History</span></a></li>
+        <li><a href="/ssl.html" class="ri-nav-link"><i class="bi bi-lock"></i><span class="ri-label">SSL Monitoring</span></a></li>
+        <li><a href="/domains.html" class="ri-nav-link active"><i class="bi bi-globe2"></i><span class="ri-label">Domain Records</span></a></li>
+      </ul>
+      <div class="ri-nav-section">Agent & Governance</div>
+      <ul class="ri-nav-list">
+        <li><a href="/chat.html" class="ri-nav-link"><i class="bi bi-chat-square-text"></i><span class="ri-label">Agent Chat</span></a></li>
+        <li><a href="/contacts.html" class="ri-nav-link"><i class="bi bi-people"></i><span class="ri-label">Authorised Contacts</span></a></li>
+        <li><a href="/notifications.html" class="ri-nav-link"><i class="bi bi-bell"></i><span class="ri-label">Notifications</span></a></li>
+        <li><a href="/audit.html" class="ri-nav-link"><i class="bi bi-journal-text"></i><span class="ri-label">Conversation & Audit</span></a></li>
+        <li><a href="/settings.html" class="ri-nav-link"><i class="bi bi-sliders"></i><span class="ri-label">Settings</span></a></li>
+      </ul>
+
+      <div class="ri-sidebar-footer">
+        <button id="btnSidebarToggle" type="button" class="btn btn-sm btn-outline-light w-100 mb-2 d-flex align-items-center justify-content-center gap-2" aria-label="Collapse sidebar">
+          <i class="bi bi-layout-sidebar-inset"></i><span class="ri-label">Collapse</span>
+        </button>
+        <div class="ri-user-meta extra-small text-white-50 text-center">
+          Retention: 10 days · IST
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="ri-main">
+      <!-- Top Navigation Bar -->
+      <header class="ri-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileDrawer" aria-label="Open menu">
+            <i class="bi bi-list"></i>
+          </button>
+          <div class="min-w-0">
+            <nav aria-label="breadcrumb" class="extra-small text-muted lh-1 mb-1">
+              <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="/overview.html" class="text-decoration-none text-muted">Console</a></li>
+                <li class="breadcrumb-item active text-secondary" aria-current="page">Domain Records</li>
+              </ol>
+            </nav>
+            <div class="fw-semibold small text-truncate">Domain Records</div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <form id="globalSearchForm" class="ri-global-search position-relative d-none d-md-block" role="search">
+            <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-2 text-muted small"></i>
+            <input type="search" id="globalSearchInput" class="form-control form-control-sm ps-4" placeholder="Search assets, domains, renewals…">
+          </form>
+
+          <a href="/notifications.html" class="btn btn-outline-secondary btn-sm position-relative" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            <span id="navUnreadDot" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none extra-small">0</span>
+          </a>
+
+          <div class="dropdown">
+            <button class="btn btn-light border btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-person-circle text-secondary"></i>
+              <span class="d-none d-sm-inline small fw-medium">Demo Admin</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+              <li class="px-3 py-2 border-bottom">
+                <div class="fw-semibold text-truncate">Demo Admin</div>
+                <div class="text-muted extra-small text-truncate">demo.admin@demo.example</div>
+                <span class="badge bg-warning-subtle text-warning-emphasis border mt-1">DEMO / PREVIEW</span>
+              </li>
+              <li><a class="dropdown-item" href="/settings.html"><i class="bi bi-sliders me-2"></i>Settings &amp; Retention</a></li>
+            </ul>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Body -->
+      <main class="ri-content">
+        <div class="alert alert-warning border-warning-subtle py-2 px-3 small d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="note">
+          <div>
+            <i class="bi bi-info-circle-fill me-1"></i>
+            <strong>DEMO / MOCK DATA — Preview Only:</strong>
+            Fictional in-memory records for dashboard UI testing. No live SQLite database or external integrations are connected.
+          </div>
+          <div class="d-flex align-items-center flex-wrap gap-1">
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Mock Mode</span>
+          </div>
+        </div>
+        <div id="globalAlertHost"></div>
+        <div class="ri-page-header d-flex flex-wrap align-items-center justify-content-between gap-2">
+  <div>
+    <h1 class="ri-page-title">Domain Registration Records</h1>
+    <p class="ri-page-subtitle">Registrar, DNS, purchase history, and expiry status managed separately from SSL certificates. Original purchase dates remain immutable.</p>
+  </div>
+  <button id="btnOpenSubmitRenewal" type="button" class="btn btn-primary btn-sm">
+    <i class="bi bi-calendar-plus me-1"></i>Submit Domain Renewal
+  </button>
+</div>
+
+<!-- Status Summary Strip -->
+<div id="domainStatusStrip" class="row g-2 mb-3"></div>
+
+<!-- Filters -->
+<div class="ri-card mb-3">
+  <div class="ri-card-body py-3">
+    <form id="domainsFilterForm" class="row g-2 align-items-end">
+      <div class="col-12 col-md-6">
+        <label for="domainsSearch" class="form-label extra-small text-muted mb-1">Search</label>
+        <input id="domainsSearch" type="search" class="form-control form-control-sm" placeholder="Domain, asset ID, organisation, registrar, DNS provider…">
+      </div>
+      <div class="col-6 col-md-4">
+        <label for="domainsStatusFilter" class="form-label extra-small text-muted mb-1">Domain Status</label>
+        <select id="domainsStatusFilter" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Renewal Upcoming">Renewal Upcoming</option>
+          <option value="Renewal Progress">Renewal Progress</option>
+          <option value="Expired">Expired</option>
+          <option value="Unknown">Unknown</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100">Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="domainsContentHost" data-can-submit="1">
+  <div class="ri-card">
+    <div class="ri-card-header">
+      <h2 class="ri-card-title">Registered Domains &amp; Subdomains</h2>
+      <span id="domainsTotalBadge" class="badge bg-light text-dark border extra-small">0 domains</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Asset ID</th>
+            <th>Domain / Subdomain</th>
+            <th>Organisation</th>
+            <th>Registrar / DNS</th>
+            <th>Original Purchase</th>
+            <th>Latest Renewal Start</th>
+            <th>Domain Expiry</th>
+            <th>Days Left</th>
+            <th>Domain Status</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody id="domainsTableBody"></tbody>
+      </table>
+    </div>
+    <div id="domainsEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-globe2"></i>
+      <div class="small">No domain records match the current filter.</div>
+    </div>
+  </div>
+</div>
+
+<!-- Domain Renewal Submission Modal -->
+<div class="modal fade" id="domainRenewalModal" tabindex="-1" aria-labelledby="domainRenewalModalTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="domainRenewalModalTitle">Submit Domain Renewal for Verification</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="domainRenewalForm">
+        <div class="modal-body">
+          <div class="alert alert-info py-2 px-3 small mb-3">
+            Submitting a renewal creates a <strong>PENDING</strong> verification record. It does <strong>not</strong> modify the verified domain expiry date until an authorised reviewer approves it. SSL expiry dates are unaffected.
+          </div>
+          <div class="row g-3">
+            <div class="col-12 col-md-7">
+              <label for="drAssetSelect" class="form-label small fw-medium">Domain / Asset *</label>
+              <select id="drAssetSelect" class="form-select form-select-sm" required></select>
+            </div>
+            <div class="col-12 col-md-5">
+              <label for="drCurrentExpiry" class="form-label small fw-medium">Current Verified Expiry</label>
+              <input id="drCurrentExpiry" type="text" class="form-control form-control-sm ri-mono bg-light" readonly placeholder="Not recorded">
+            </div>
+
+            <div id="drSubdomainWarning" class="col-12 d-none">
+              <div class="alert alert-warning py-2 px-3 small mb-0">
+                <div class="fw-semibold mb-1"><i class="bi bi-exclamation-triangle me-1"></i>Subdomain Notice</div>
+                <div id="drSubdomainWarningText" class="mb-2"></div>
+                <div class="form-check">
+                  <input id="drConfirmIndependent" class="form-check-input" type="checkbox">
+                  <label class="form-check-label" for="drConfirmIndependent">
+                    I confirm this subdomain has its own independent domain registration renewal date.
+                  </label>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-md-6">
+              <label for="drProposedExpiry" class="form-label small fw-medium">Proposed New Expiry Date *</label>
+              <input id="drProposedExpiry" type="date" class="form-control form-control-sm" required>
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="drRenewalDate" class="form-label small fw-medium">Renewal / Transaction Date (optional)</label>
+              <input id="drRenewalDate" type="date" class="form-control form-control-sm">
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="drRegistrar" class="form-label small fw-medium">Domain Registrar (optional update)</label>
+              <input id="drRegistrar" type="text" class="form-control form-control-sm" maxlength="200" placeholder="Leave blank if unchanged">
+            </div>
+            <div class="col-8 col-md-4">
+              <label for="drCost" class="form-label small fw-medium">Renewal Cost (optional)</label>
+              <input id="drCost" type="number" step="0.01" min="0" class="form-control form-control-sm" placeholder="e.g., 1499.00">
+            </div>
+            <div class="col-4 col-md-2">
+              <label for="drCurrency" class="form-label small fw-medium">Currency</label>
+              <input id="drCurrency" type="text" class="form-control form-control-sm" maxlength="10" placeholder="INR">
+            </div>
+            <div class="col-12 col-md-4">
+              <label for="drAutoRenew" class="form-label small fw-medium">Auto-Renew (optional)</label>
+              <select id="drAutoRenew" class="form-select form-select-sm">
+                <option value="">Unchanged</option>
+                <option value="Enabled">Enabled</option>
+                <option value="Disabled">Disabled</option>
+                <option value="Unknown">Unknown</option>
+              </select>
+            </div>
+            <div class="col-12 col-md-8">
+              <label for="drTransactionRef" class="form-label small fw-medium">Reference / Transaction ID (optional)</label>
+              <input id="drTransactionRef" type="text" class="form-control form-control-sm" maxlength="120" placeholder="Invoice or registrar order ID">
+            </div>
+            <div class="col-12">
+              <label for="drEvidenceRef" class="form-label small fw-medium">Supporting Evidence / Notes (optional)</label>
+              <input id="drEvidenceRef" type="text" class="form-control form-control-sm" maxlength="500" placeholder="Email subject, ticket ID, or verification note">
+            </div>
+            <div class="col-12">
+              <label for="drRemarks" class="form-label small fw-medium">Submission Remarks (optional)</label>
+              <textarea id="drRemarks" class="form-control form-control-sm" rows="2" maxlength="2000" placeholder="Optional context for reviewer"></textarea>
+            </div>
+            <div class="col-12">
+              <div class="form-check">
+                <input id="drMarkInProgress" class="form-check-input" type="checkbox">
+                <label class="form-check-label small" for="drMarkInProgress">
+                  Mark domain status as <strong>Renewal Progress</strong> while awaiting verification (does not change verified expiry date).
+                </label>
+              </div>
+            </div>
+          </div>
+          <div id="drFormError" class="alert alert-danger py-2 small d-none mt-3 mb-0"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitDomainRenewal">Submit for Verification</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="offcanvas offcanvas-start text-white" style="background-color: var(--ri-sidebar-bg); width: 270px;" tabindex="-1" id="mobileDrawer" aria-label="Mobile navigation">
+    <div class="offcanvas-header border-bottom border-light border-opacity-10">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-shield-check text-info"></i>
+        <h5 class="offcanvas-title fs-6 mb-0">Renewal Intelligence</h5>
+      </div>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body p-2">
+      <ul class="ri-nav-list p-0">
+        <li><a href="/overview.html" class="ri-nav-link"><i class="bi bi-speedometer2"></i>Overview</a></li>
+        <li><a href="/assets.html" class="ri-nav-link"><i class="bi bi-table"></i>Current Assets</a></li>
+        <li><a href="/workbooks.html" class="ri-nav-link"><i class="bi bi-file-earmark-spreadsheet"></i>Workbook Management</a></li>
+        <li><a href="/pending.html" class="ri-nav-link"><i class="bi bi-hourglass-split"></i>Pending Verification</a></li>
+        <li><a href="/renewals.html" class="ri-nav-link"><i class="bi bi-clock-history"></i>Renewal History</a></li>
+        <li><a href="/ssl.html" class="ri-nav-link"><i class="bi bi-lock"></i>SSL Monitoring</a></li>
+        <li><a href="/domains.html" class="ri-nav-link active"><i class="bi bi-globe2"></i>Domain Records</a></li>
+        <li><a href="/chat.html" class="ri-nav-link"><i class="bi bi-chat-square-text"></i>Agent Chat</a></li>
+        <li><a href="/contacts.html" class="ri-nav-link"><i class="bi bi-people"></i>Authorised Contacts</a></li>
+        <li><a href="/notifications.html" class="ri-nav-link"><i class="bi bi-bell"></i>Notifications</a></li>
+        <li><a href="/audit.html" class="ri-nav-link"><i class="bi bi-journal-text"></i>Conversation & Audit</a></li>
+        <li><a href="/settings.html" class="ri-nav-link"><i class="bi bi-sliders"></i>Settings</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    window.RI_PREVIEW_CONFIG = { mockMode: true, label: "DEMO / MOCK DATA" };
+  </script>
+  <script src="/static/js/api.js"></script>
+  <script src="/preview/mock-data.js"></script>
+  <script src="/preview/mock-api.js"></script>
+  <script src="/static/js/modules/layout.js"></script>
+  <script src="/static/js/modules/domains.js"></script>
+</body>
+</html>

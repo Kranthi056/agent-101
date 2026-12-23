@@ -1,0 +1,245 @@
+/* Reusable enterprise UI components: cards, KPI tiles, status badges, distribution bars, tables, chat */
+
+.ri-card {
+  background-color: var(--ri-card-bg);
+  border: 1px solid var(--ri-border);
+  border-radius: 0.55rem;
+}
+
+.ri-card-header {
+  padding: 0.85rem 1.1rem;
+  border-bottom: 1px solid var(--ri-border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  background-color: #ffffff;
+  border-top-left-radius: 0.55rem;
+  border-top-right-radius: 0.55rem;
+}
+
+.ri-card-title {
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: var(--ri-text-main);
+  margin: 0;
+}
+
+.ri-card-body {
+  padding: 1.1rem;
+}
+
+/* KPI summary cards */
+.ri-kpi {
+  background-color: #ffffff;
+  border: 1px solid var(--ri-border);
+  border-radius: 0.55rem;
+  padding: 0.95rem 1rem;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.ri-kpi-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ri-text-muted);
+}
+
+.ri-kpi-value {
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--ri-text-main);
+  margin-top: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.ri-kpi-meta {
+  font-size: 0.75rem;
+  color: var(--ri-text-muted);
+  margin-top: 0.25rem;
+}
+
+.ri-kpi-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 0.45rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  flex-shrink: 0;
+}
+
+/* Strict semantic status badges (distinct from urgency warnings) */
+.ri-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.73rem;
+  font-weight: 600;
+  padding: 0.24rem 0.55rem;
+  border-radius: 0.3rem;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.ri-badge-active {
+  background-color: var(--st-active-bg);
+  color: var(--st-active-fg);
+  border-color: var(--st-active-bd);
+}
+
+.ri-badge-upcoming {
+  background-color: var(--st-upcoming-bg);
+  color: var(--st-upcoming-fg);
+  border-color: var(--st-upcoming-bd);
+}
+
+.ri-badge-progress {
+  background-color: var(--st-progress-bg);
+  color: var(--st-progress-fg);
+  border-color: var(--st-progress-bd);
+}
+
+.ri-badge-expired {
+  background-color: var(--st-expired-bg);
+  color: var(--st-expired-fg);
+  border-color: var(--st-expired-bd);
+}
+
+.ri-badge-unknown {
+  background-color: var(--st-unknown-bg);
+  color: var(--st-unknown-fg);
+  border-color: var(--st-unknown-bd);
+}
+
+.ri-urgency-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #b45309;
+}
+
+/* Status distribution horizontal bars */
+.ri-dist-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background-color: #e2e8f0;
+}
+
+.ri-seg-active { background-color: #10b981; }
+.ri-seg-upcoming { background-color: #f59e0b; }
+.ri-seg-progress { background-color: #2563eb; }
+.ri-seg-expired { background-color: #dc2626; }
+.ri-seg-unknown { background-color: #94a3b8; }
+
+.ri-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+/* Data tables */
+.ri-table {
+  font-size: 0.84rem;
+}
+
+.ri-table thead th {
+  font-size: 0.73rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  font-weight: 600;
+  color: #475569;
+  background-color: #f8fafc;
+  border-bottom: 1px solid var(--ri-border);
+  white-space: nowrap;
+}
+
+.ri-table td {
+  vertical-align: middle;
+}
+
+.ri-empty-state {
+  text-align: center;
+  padding: 2.25rem 1rem;
+  color: var(--ri-text-muted);
+}
+
+.ri-empty-state i {
+  font-size: 1.9rem;
+  color: #94a3b8;
+  display: block;
+  margin-bottom: 0.55rem;
+}
+
+/* Chat panel */
+.ri-chat-log {
+  min-height: 320px;
+  max-height: 460px;
+  overflow-y: auto;
+  background-color: #f8fafc;
+  border: 1px solid var(--ri-border);
+  border-radius: 0.5rem;
+  padding: 1rem;
+}
+
+.ri-chat-msg {
+  max-width: 78%;
+  padding: 0.65rem 0.9rem;
+  border-radius: 0.55rem;
+  margin-bottom: 0.7rem;
+  font-size: 0.86rem;
+}
+
+.ri-chat-msg.user {
+  margin-left: auto;
+  background-color: #1d4ed8;
+  color: #ffffff;
+}
+
+.ri-chat-msg.system {
+  margin-right: auto;
+  background-color: #ffffff;
+  border: 1px solid var(--ri-border);
+  color: var(--ri-text-main);
+}
+
+.ri-conv-list {
+  max-height: 490px;
+  overflow-y: auto;
+}
+
+.ri-conv-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--ri-border);
+  padding: 0.75rem 0.9rem;
+  transition: background-color 0.12s ease;
+}
+
+.ri-conv-item:hover {
+  background-color: #f8fafc;
+}
+
+.ri-conv-item.active {
+  background-color: #eff6ff;
+  border-left: 3px solid #1d4ed8;
+}
+
+.ri-mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+}

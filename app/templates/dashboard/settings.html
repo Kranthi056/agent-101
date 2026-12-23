@@ -1,0 +1,269 @@
+{% extends "base.html" %}
+{% block title %}Settings & Retention{% endblock %}
+{% block page_heading %}Settings, Backup &amp; Retention{% endblock %}
+
+{% block content %}
+<div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Settings, Backup &amp; Retention</h1>
+    <p class="ri-page-subtitle">Read-only technical configuration defaults, live Option B 10-day retention counts, and integration readiness.</p>
+  </div>
+</div>
+
+<div id="settingsHost" data-can-manage="{{ '1' if can_manage else '0' }}">
+  <div class="row g-3 mb-4">
+    <!-- Read-Only Technical Defaults -->
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">Approved Operational Defaults</h2>
+          <span class="badge bg-light text-dark border extra-small">Read-only in Phase 4</span>
+        </div>
+        <div class="ri-card-body">
+          <dl class="row small mb-0">
+            <dt class="col-sm-6 text-muted">Expiry Warning Threshold</dt>
+            <dd id="setThreshold" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Retention Period (Option B)</dt>
+            <dd id="setRetentionDays" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Display Timezone</dt>
+            <dd id="setTimezone" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Daily Monitoring Target</dt>
+            <dd id="setMonitorTime" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Active Workbook State</dt>
+            <dd id="setWbState" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Storage Timestamp Zone</dt>
+            <dd class="col-sm-6 fw-semibold">UTC</dd>
+          </dl>
+          <div class="extra-small text-muted border-top pt-2 mt-3">
+            Editing system settings via the UI is deferred to a later phase. Values shown above reflect live server defaults.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Integration & Backup Readiness -->
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">External Integrations &amp; Backups</h2>
+        </div>
+        <div class="ri-card-body">
+          <ul id="settingsIntegrationList" class="list-group list-group-flush small"></ul>
+          <div class="extra-small text-muted border-top pt-2 mt-3">
+            Secrets and API credentials are never displayed in the browser. Any backups created later are strictly capped at 10-day retention and expired backup restoration is blocked.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if can_manage %}
+  <!-- Gmail API / Google OAuth 2.0 Integration (Admin Only) -->
+  <div class="ri-card mb-4" id="gmailIntegrationCard">
+    <div class="ri-card-header">
+      <div>
+        <h2 class="ri-card-title">Gmail API / OAuth 2.0 Email Delivery</h2>
+        <div class="extra-small text-muted">Minimum scope (<code>gmail.send</code>) · Tokens encrypted at rest · Separate <code>notification_worker.py</code> process</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span id="gmailConnBadge" class="badge bg-secondary-subtle text-secondary border extra-small">Not configured</span>
+        <button id="btnGmailConnect" type="button" class="btn btn-primary btn-sm">Connect Gmail</button>
+        <button id="btnGmailToggleDelivery" type="button" class="btn btn-outline-primary btn-sm d-none">Enable Email Delivery</button>
+        <button id="btnGmailDisconnect" type="button" class="btn btn-outline-danger btn-sm d-none">Disconnect</button>
+      </div>
+    </div>
+    <div class="ri-card-body">
+      <div class="row g-3">
+        <div class="col-12 col-lg-7">
+          <dl class="row small mb-0">
+            <dt class="col-sm-5 text-muted">Connection Status</dt>
+            <dd id="gmStatus" class="col-sm-7 fw-semibold">NOT_CONFIGURED</dd>
+
+            <dt class="col-sm-5 text-muted">Connected Sender</dt>
+            <dd id="gmSender" class="col-sm-7">Not connected</dd>
+
+            <dt class="col-sm-5 text-muted">OAuth Env Configuration</dt>
+            <dd id="gmOAuthConfig" class="col-sm-7">Missing required env vars</dd>
+
+            <dt class="col-sm-5 text-muted">Last Connection Check</dt>
+            <dd id="gmLastChecked" class="col-sm-7">Not recorded</dd>
+
+            <dt class="col-sm-5 text-muted">Last Accepted Send (IST)</dt>
+            <dd id="gmLastSent" class="col-sm-7">Not recorded</dd>
+
+            <dt class="col-sm-5 text-muted">Delivery Worker Status</dt>
+            <dd id="gmWorkerStatus" class="col-sm-7">Not started</dd>
+
+            <dt class="col-sm-5 text-muted">Last Error Summary</dt>
+            <dd id="gmLastError" class="col-sm-7 text-danger">—</dd>
+          </dl>
+        </div>
+        <div class="col-12 col-lg-5">
+          <div class="border rounded p-3 bg-light h-100">
+            <div class="extra-small text-muted fw-semibold text-uppercase mb-2">Outbound Queue Summary</div>
+            <div class="row g-2 small">
+              <div class="col-6"><span class="text-muted extra-small d-block">Pending</span><strong id="gmCountPending">0</strong></div>
+              <div class="col-6"><span class="text-muted extra-small d-block">Retry</span><strong id="gmCountRetry">0</strong></div>
+              <div class="col-6"><span class="text-muted extra-small d-block">Failed</span><strong id="gmCountFailed" class="text-danger">0</strong></div>
+              <div class="col-6"><span class="text-muted extra-small d-block">Blocked</span><strong id="gmCountBlocked" class="text-warning-emphasis">0</strong></div>
+            </div>
+            <div class="extra-small text-muted border-top pt-2 mt-2">
+              OAuth credentials and refresh tokens are encrypted server-side and are never displayed in the browser. Gmail API acceptance does not guarantee inbox placement.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-top mt-3 pt-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <h3 class="h6 mb-0 small fw-semibold">Incoming Gmail Replies (Optional Read-Only)</h3>
+            <div class="extra-small text-muted">Requires explicit opt-in reconnect with <code>gmail.readonly</code> (separate from outgoing <code>gmail.send</code>). Incoming polling errors never block outgoing reminders.</div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <span id="gmIncomingScopeBadge" class="badge bg-secondary-subtle text-secondary border extra-small">Send-only</span>
+            <button id="btnGmailConnectIncoming" type="button" class="btn btn-outline-primary btn-sm">Reconnect with Read-Only</button>
+            <button id="btnGmailToggleIncoming" type="button" class="btn btn-outline-secondary btn-sm d-none">Enable Incoming Polling</button>
+          </div>
+        </div>
+        <dl class="row small mb-0">
+          <dt class="col-sm-4 col-lg-3 text-muted">Incoming Polling</dt>
+          <dd id="gmIncomingStatus" class="col-sm-8 col-lg-3 fw-semibold">Disabled</dd>
+          <dt class="col-sm-4 col-lg-3 text-muted">Last Incoming Poll (IST)</dt>
+          <dd id="gmLastIncomingPoll" class="col-sm-8 col-lg-3">Not recorded</dd>
+          <dt class="col-sm-4 col-lg-3 text-muted">Last Incoming Error</dt>
+          <dd id="gmLastIncomingError" class="col-sm-8 col-lg-9 text-danger">—</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Browser & Mobile Web Push Notifications (All Authenticated Users) -->
+  <div class="ri-card mb-4" id="webPushCard">
+    <div class="ri-card-header">
+      <div>
+        <h2 class="ri-card-title">Browser &amp; Mobile Push Notifications (Web Push / VAPID)</h2>
+        <div class="extra-small text-muted">Foreground Web Notifications API vs background Service Worker push · Private keys strictly server-side</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span id="pushConnBadge" class="badge bg-secondary-subtle text-secondary border extra-small">NOT_CONFIGURED</span>
+        <button id="btnPushEnable" type="button" class="btn btn-primary btn-sm">Enable Push</button>
+        <button id="btnPushLocalTest" type="button" class="btn btn-outline-secondary btn-sm d-none">Foreground Test Alert</button>
+      </div>
+    </div>
+    <div class="ri-card-body">
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-lg-7">
+          <dl class="row small mb-0">
+            <dt class="col-sm-5 text-muted">Push Service Status</dt>
+            <dd id="pushStatusText" class="col-sm-7 fw-semibold">NOT_CONFIGURED</dd>
+
+            <dt class="col-sm-5 text-muted">Browser Permission</dt>
+            <dd id="pushPermissionText" class="col-sm-7">DEFAULT</dd>
+
+            <dt class="col-sm-5 text-muted">Active Device Subscriptions</dt>
+            <dd id="pushActiveSubCount" class="col-sm-7">0</dd>
+
+            <dt class="col-sm-5 text-muted">Last Successful Push (IST)</dt>
+            <dd id="pushLastSuccess" class="col-sm-7">Not recorded</dd>
+
+            <dt class="col-sm-5 text-muted">HTTPS &amp; VAPID Readiness</dt>
+            <dd id="pushReadinessNote" class="col-sm-7 text-muted">Checking…</dd>
+          </dl>
+        </div>
+        <div class="col-12 col-lg-5">
+          <div class="border rounded p-3 bg-light h-100">
+            <div class="extra-small text-muted fw-semibold text-uppercase mb-2">Push Queue Summary</div>
+            <div class="row g-2 small">
+              <div class="col-4"><span class="text-muted extra-small d-block">Pending</span><strong id="setPushCountPending">0</strong></div>
+              <div class="col-4"><span class="text-muted extra-small d-block">Failed</span><strong id="setPushCountFailed" class="text-danger">0</strong></div>
+              <div class="col-4"><span class="text-muted extra-small d-block">Blocked</span><strong id="setPushCountBlocked" class="text-warning-emphasis">0</strong></div>
+            </div>
+            <div class="extra-small text-muted border-top pt-2 mt-2">
+              Browser permission is only requested when you click <strong>Enable Push</strong>. Closed-browser alerts require HTTPS Web Push; on iOS/iPadOS, install the app to the Home Screen first.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-top pt-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 mb-0 small fw-semibold">Registered Devices &amp; Browsers</h3>
+          <span class="extra-small text-muted">10-day retention · Subscription secrets hidden</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table ri-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Device</th>
+                <th>Browser / Platform</th>
+                <th>Status</th>
+                <th>Last Success (IST)</th>
+                <th>Expires (IST)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pushSubTableBody"></tbody>
+          </table>
+        </div>
+        <div id="pushSubEmpty" class="ri-empty-state py-3 d-none">
+          <i class="bi bi-phone"></i>
+          <div class="small">No devices subscribed to Web Push for your account.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Retention Overview & Manual Purge -->
+  <div class="ri-card mb-4">
+    <div class="ri-card-header">
+      <div>
+        <h2 class="ri-card-title">10-Day Complete-Deletion Retention (Option B)</h2>
+        <div class="extra-small text-muted">Applies to ALL retained records including administrator user accounts, renewal history, logs, and files.</div>
+      </div>
+      {% if can_manage %}
+      <button id="btnRunPurge" type="button" class="btn btn-outline-danger btn-sm">
+        <i class="bi bi-trash3 me-1"></i>Purge Expired Records
+      </button>
+      {% endif %}
+    </div>
+    <div class="ri-card-body">
+      <div id="retentionCountsGrid" class="row g-2 mb-3"></div>
+      <div class="small text-muted bg-light border rounded p-3" id="physicalErasureNote"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Purge Confirmation Modal -->
+{% if can_manage %}
+<div class="modal fade" id="purgeConfirmModal" tabindex="-1" aria-labelledby="purgeConfirmTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="purgeConfirmTitle">Run Retention Purge Now?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        <p class="mb-2">This runs the approved <strong>10-day retention policy</strong> — it is <strong>not</strong> a delete-all operation.</p>
+        <p class="mb-0 text-muted">Only records and files that have reached or passed the 10-day UTC expiry boundary (including expired users, workbooks, renewal events, logs, and backups) are permanently purged, followed by SQLite compaction. Unexpired records younger than 10 days remain untouched.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button id="btnConfirmPurge" type="button" class="btn btn-danger btn-sm">Run Purge</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/push.js') }}"></script>
+<script src="{{ url_for('static', filename='js/modules/settings.js') }}"></script>
+{% endblock %}

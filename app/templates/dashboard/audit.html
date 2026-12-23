@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Conversation & Audit{% endblock %}
+{% block page_heading %}Conversation &amp; Audit Logs{% endblock %}
+
+{% block content %}
+<div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Conversation &amp; Audit Logs</h1>
+    <p class="ri-page-subtitle">Administrator-only governance trail. Every log record is automatically deleted after 10 days.</p>
+  </div>
+</div>
+
+{% if access_denied %}
+<div class="ri-card p-5 text-center">
+  <i class="bi bi-shield-lock fs-1 text-danger d-block mb-2"></i>
+  <h2 class="h6 fw-semibold mb-1">Administrator Access Required</h2>
+  <p class="small text-muted mb-3">Audit logs and authorised contact conversations are restricted to SUPER_ADMIN and ADMIN roles.</p>
+  <a href="{{ url_for('dashboard.overview_page') }}" class="btn btn-outline-secondary btn-sm">Return to Overview</a>
+</div>
+{% else %}
+<div class="alert alert-info border-info-subtle small d-flex align-items-start gap-2 mb-3">
+  <i class="bi bi-info-circle-fill mt-1 flex-shrink-0"></i>
+  <div><strong>10-Day Retention Policy (Option B):</strong> Audit events and conversation transcripts are retained for a maximum of 10 days and then permanently purged.</div>
+</div>
+
+<div class="ri-card">
+  <div class="ri-card-header">
+    <ul class="nav nav-pills nav-fill gap-2 small" role="tablist">
+      <li class="nav-item" role="presentation">
+        <button class="nav-link active py-1 px-3" id="tabAuditBtn" type="button" role="tab" data-audit-tab="audit">Audit Events</button>
+      </li>
+      <li class="nav-item" role="presentation">
+        <button class="nav-link py-1 px-3" id="tabConvBtn" type="button" role="tab" data-audit-tab="conversations">Conversations</button>
+      </li>
+    </ul>
+    <form id="auditSearchForm" class="d-flex gap-2">
+      <input id="auditSearchInput" type="search" class="form-control form-control-sm" placeholder="Search logs…">
+      <button type="submit" class="btn btn-outline-secondary btn-sm">Search</button>
+    </form>
+  </div>
+
+  <!-- Audit Events Table -->
+  <div id="auditTabPanel">
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Timestamp (IST)</th>
+            <th>Actor</th>
+            <th>Action</th>
+            <th>Target</th>
+            <th>Status</th>
+            <th>Summary</th>
+            <th>Expires (IST)</th>
+          </tr>
+        </thead>
+        <tbody id="auditTableBody"></tbody>
+      </table>
+    </div>
+    <div id="auditEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-journal-text"></i>
+      <div class="small">No audit log entries recorded within the 10-day window.</div>
+    </div>
+  </div>
+
+  <!-- Conversations Table -->
+  <div id="convTabPanel" class="d-none">
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Timestamp (IST)</th>
+            <th>Contact</th>
+            <th>Direction</th>
+            <th>Status</th>
+            <th>Message</th>
+            <th>Expires (IST)</th>
+          </tr>
+        </thead>
+        <tbody id="convTableBody"></tbody>
+      </table>
+    </div>
+    <div id="convEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-chat-left-text"></i>
+      <div class="small">No conversation records stored within the 10-day window.</div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if not access_denied %}
+<script src="{{ url_for('static', filename='js/modules/audit.js') }}"></script>
+{% endif %}
+{% endblock %}

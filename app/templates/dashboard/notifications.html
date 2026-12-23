@@ -1,0 +1,227 @@
+{% extends "base.html" %}
+{% block title %}Notifications{% endblock %}
+{% block page_heading %}Notifications{% endblock %}
+
+{% block content %}
+<div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Notification Log &amp; Delivery Status</h1>
+    <p class="ri-page-subtitle">Tracks alert queue and delivery attempts per asset, expiry cycle, stage, and channel.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <span id="notifEmailBadge" class="badge bg-secondary-subtle text-secondary border border-secondary-subtle py-2 px-2">Email: Not configured</span>
+    <span id="notifPushBadge" class="badge bg-secondary-subtle text-secondary border border-secondary-subtle py-2 px-2">Web Push: Not configured</span>
+    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle py-2 px-2">WhatsApp/SMS: Not configured</span>
+  </div>
+</div>
+
+<!-- Delivery Counters -->
+<div class="row g-3 mb-3">
+  <div class="col-6 col-md-3">
+    <div class="ri-kpi py-3">
+      <div class="ri-kpi-label">Sent</div>
+      <div id="notifSentCount" class="ri-kpi-value fs-4 text-primary">0</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="ri-kpi py-3">
+      <div class="ri-kpi-label">Delivered</div>
+      <div id="notifDeliveredCount" class="ri-kpi-value fs-4 text-success">0</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="ri-kpi py-3">
+      <div class="ri-kpi-label">Pending</div>
+      <div id="notifPendingCount" class="ri-kpi-value fs-4 text-warning">0</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="ri-kpi py-3">
+      <div class="ri-kpi-label">Failed</div>
+      <div id="notifFailedCount" class="ri-kpi-value fs-4 text-danger">0</div>
+    </div>
+  </div>
+</div>
+
+<div id="notifIntegrationBanner" class="alert alert-secondary border small mb-3">
+  WhatsApp/SMS delivery is <strong>not configured</strong>. Dashboard reminders remain visible regardless of Gmail OAuth or Web Push status. Foreground browser-local alerts require the dashboard tab to be open; background closed-browser delivery requires active HTTPS Web Push with VAPID configuration. Gmail API acceptance (<code>SENT</code>) confirms relay acceptance only.
+</div>
+
+<!-- Filters -->
+<div class="ri-card mb-3">
+  <div class="ri-card-body py-3">
+    <form id="notifFilterForm" class="row g-2 align-items-end">
+      <div class="col-6 col-md-4">
+        <label for="notifStatusFilter" class="form-label extra-small text-muted mb-1">Delivery Status</label>
+        <select id="notifStatusFilter" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="SENT">Sent</option>
+          <option value="DELIVERED">Delivered</option>
+          <option value="FAILED">Failed</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-4">
+        <label for="notifChannelFilter" class="form-label extra-small text-muted mb-1">Channel</label>
+        <select id="notifChannelFilter" class="form-select form-select-sm">
+          <option value="">All Channels</option>
+          <option value="EMAIL">Email</option>
+          <option value="PUSH">Web Push</option>
+          <option value="SMS">SMS</option>
+          <option value="DASHBOARD">Dashboard</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100">Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="notificationsHost" data-can-manage="{{ '1' if can_manage else '0' }}">
+  <div class="ri-card mb-4">
+    <div class="ri-card-header">
+      <h2 class="ri-card-title">Recorded Alerts</h2>
+      <span class="extra-small text-muted">10-day retention</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Asset / Hostname</th>
+            <th>Type &amp; Stage</th>
+            <th>Cycle</th>
+            <th>Channel</th>
+            <th>Recipient</th>
+            <th>Status</th>
+            <th>Sent / Created (IST)</th>
+            <th>Error</th>
+          </tr>
+        </thead>
+        <tbody id="notifTableBody"></tbody>
+      </table>
+    </div>
+    <div id="notifEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-bell-slash"></i>
+      <div class="small">No dashboard notification reminders recorded for the active workbook.</div>
+    </div>
+  </div>
+
+  {% if can_manage %}
+  <div class="ri-card" id="gmailDeliveryCard">
+    <div class="ri-card-header">
+      <div>
+        <h2 class="ri-card-title">Outbound Email Deliveries (Gmail API)</h2>
+        <div class="extra-small text-muted">Administrator view · Authorised &amp; verified recipients only · 10-day retention</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span id="emailWorkerBadge" class="badge bg-light text-secondary border extra-small">Worker: Not started</span>
+        <select id="emailDeliveryStatusFilter" class="form-select form-select-sm" style="width: auto;">
+          <option value="">All States</option>
+          <option value="PENDING">Pending</option>
+          <option value="PROCESSING">Processing</option>
+          <option value="RETRY">Retry</option>
+          <option value="SENT">Sent (Accepted)</option>
+          <option value="FAILED">Failed</option>
+          <option value="BLOCKED">Blocked</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+        <a href="{{ url_for('dashboard.settings_page') }}" class="btn btn-outline-secondary btn-sm">Gmail Settings</a>
+      </div>
+    </div>
+    <div class="ri-card-body border-bottom py-2">
+      <div class="row g-2 text-center small">
+        <div class="col"><span class="text-muted extra-small d-block">Pending</span><strong id="emCountPending">0</strong></div>
+        <div class="col"><span class="text-muted extra-small d-block">Retry</span><strong id="emCountRetry">0</strong></div>
+        <div class="col"><span class="text-muted extra-small d-block">Sent (Accepted)</span><strong id="emCountSent" class="text-primary">0</strong></div>
+        <div class="col"><span class="text-muted extra-small d-block">Failed</span><strong id="emCountFailed" class="text-danger">0</strong></div>
+        <div class="col"><span class="text-muted extra-small d-block">Blocked</span><strong id="emCountBlocked" class="text-warning-emphasis">0</strong></div>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Asset / Hostname</th>
+            <th>Recipient</th>
+            <th>Type &amp; Stage</th>
+            <th>State</th>
+            <th>Attempts</th>
+            <th>Provider ID</th>
+            <th>Updated (IST)</th>
+            <th>Details</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="emailDeliveryTableBody"></tbody>
+      </table>
+    </div>
+    <div id="emailDeliveryEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-envelope-x"></i>
+      <div class="small">No outbound email delivery records queued yet.</div>
+    </div>
+  </div>
+  {% endif %}
+  <!-- Browser & Mobile Web Push Deliveries -->
+  <div class="ri-card mt-4" id="pushDeliveryCard">
+    <div class="ri-card-header">
+      <div>
+        <h2 class="ri-card-title">Browser &amp; Mobile Push Deliveries (Web Push / VAPID)</h2>
+        <div class="extra-small text-muted">Server-delivered Web Push via Service Worker · Independent from Gmail · 10-day retention</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span id="pushDeliveryStatusBadge" class="badge bg-secondary-subtle text-secondary border extra-small">NOT_CONFIGURED</span>
+        <span id="pushPermStateBadge" class="badge bg-light text-secondary border extra-small">Permission: DEFAULT</span>
+        <select id="pushDeliveryStatusFilter" class="form-select form-select-sm" style="width: auto;">
+          <option value="">All States</option>
+          <option value="PENDING">Pending</option>
+          <option value="RETRY">Retry</option>
+          <option value="SENT">Sent</option>
+          <option value="EXPIRED">Expired</option>
+          <option value="FAILED">Failed</option>
+          <option value="BLOCKED">Blocked</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+        <a href="{{ url_for('dashboard.settings_page') }}#webPushCard" class="btn btn-outline-secondary btn-sm">Push Settings</a>
+      </div>
+    </div>
+    <div class="ri-card-body border-bottom py-2">
+      <div class="row g-2 text-center small">
+        <div class="col"><span class="text-muted extra-small d-block">Pending</span><strong id="pushCountPending">0</strong></div>
+        <div class="col"><span class="text-muted extra-small d-block">Retry</span><strong id="pushCountRetry">0</strong></div>
+        <div class="col"><span class="text-muted extra-small d-block">Sent</span><strong id="pushCountSent" class="text-primary">0</strong></div>
+        <div class="col"><span class="text-muted extra-small d-block">Failed</span><strong id="pushCountFailed" class="text-danger">0</strong></div>
+        <div class="col"><span class="text-muted extra-small d-block">Blocked</span><strong id="pushCountBlocked" class="text-warning-emphasis">0</strong></div>
+        <div class="col"><span class="text-muted extra-small d-block">Expired</span><strong id="pushCountExpired" class="text-secondary">0</strong></div>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Asset / Title</th>
+            <th>Device / Browser</th>
+            <th>Type &amp; Stage</th>
+            <th>State</th>
+            <th>Attempts</th>
+            <th>Updated (IST)</th>
+            <th>Details</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="pushDeliveryTableBody"></tbody>
+      </table>
+    </div>
+    <div id="pushDeliveryEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-bell-slash"></i>
+      <div class="small">No Web Push delivery records queued yet.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/push.js') }}"></script>
+<script src="{{ url_for('static', filename='js/modules/notifications.js') }}"></script>
+{% endblock %}

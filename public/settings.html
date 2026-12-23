@@ -1,0 +1,421 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="preview-mock-mode">
+  <title>Settings & Retention — Website, SSL &amp; Domain Renewal Intelligence Agent</title>
+  <meta name="description" content="Monitors website assets, domain expirations, SSL certificates, renewal workflows, pending verifications, and authorised notifications.">
+  <meta property="og:title" content="Website, SSL &amp; Domain Renewal Intelligence Agent">
+  <meta property="og:description" content="Monitors website assets, domain expirations, SSL certificates, renewal workflows, pending verifications, and authorised notifications.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="/static/css/dashboard.css" rel="stylesheet">
+  <link href="/static/css/components.css" rel="stylesheet">
+  <link href="/static/css/responsive.css" rel="stylesheet">
+</head>
+<body>
+  <div class="ri-shell">
+    <!-- Collapsible Desktop Sidebar -->
+    <aside id="riSidebar" class="ri-sidebar" aria-label="Main Navigation">
+      <a href="/overview.html" class="ri-brand">
+        <span class="ri-brand-icon"><i class="bi bi-shield-check"></i></span>
+        <span class="ri-brand-text lh-sm">
+          <span class="d-block fw-semibold small">Renewal Intelligence</span>
+          <span class="d-block text-white-50 extra-small">Website, SSL &amp; Domain</span>
+        </span>
+      </a>
+
+      <div class="ri-nav-section">Monitoring</div>
+      <ul class="ri-nav-list">
+        <li><a href="/overview.html" class="ri-nav-link"><i class="bi bi-speedometer2"></i><span class="ri-label">Overview</span></a></li>
+        <li><a href="/assets.html" class="ri-nav-link"><i class="bi bi-table"></i><span class="ri-label">Current Assets</span></a></li>
+        <li><a href="/workbooks.html" class="ri-nav-link"><i class="bi bi-file-earmark-spreadsheet"></i><span class="ri-label">Workbook Management</span></a></li>
+      </ul>
+      <div class="ri-nav-section">Lifecycle</div>
+      <ul class="ri-nav-list">
+        <li><a href="/pending.html" class="ri-nav-link"><i class="bi bi-hourglass-split"></i><span class="ri-label">Pending Verification</span></a></li>
+        <li><a href="/renewals.html" class="ri-nav-link"><i class="bi bi-clock-history"></i><span class="ri-label">Renewal History</span></a></li>
+        <li><a href="/ssl.html" class="ri-nav-link"><i class="bi bi-lock"></i><span class="ri-label">SSL Monitoring</span></a></li>
+        <li><a href="/domains.html" class="ri-nav-link"><i class="bi bi-globe2"></i><span class="ri-label">Domain Records</span></a></li>
+      </ul>
+      <div class="ri-nav-section">Agent & Governance</div>
+      <ul class="ri-nav-list">
+        <li><a href="/chat.html" class="ri-nav-link"><i class="bi bi-chat-square-text"></i><span class="ri-label">Agent Chat</span></a></li>
+        <li><a href="/contacts.html" class="ri-nav-link"><i class="bi bi-people"></i><span class="ri-label">Authorised Contacts</span></a></li>
+        <li><a href="/notifications.html" class="ri-nav-link"><i class="bi bi-bell"></i><span class="ri-label">Notifications</span></a></li>
+        <li><a href="/audit.html" class="ri-nav-link"><i class="bi bi-journal-text"></i><span class="ri-label">Conversation & Audit</span></a></li>
+        <li><a href="/settings.html" class="ri-nav-link active"><i class="bi bi-sliders"></i><span class="ri-label">Settings</span></a></li>
+      </ul>
+
+      <div class="ri-sidebar-footer">
+        <button id="btnSidebarToggle" type="button" class="btn btn-sm btn-outline-light w-100 mb-2 d-flex align-items-center justify-content-center gap-2" aria-label="Collapse sidebar">
+          <i class="bi bi-layout-sidebar-inset"></i><span class="ri-label">Collapse</span>
+        </button>
+        <div class="ri-user-meta extra-small text-white-50 text-center">
+          Retention: 10 days · IST
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="ri-main">
+      <!-- Top Navigation Bar -->
+      <header class="ri-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileDrawer" aria-label="Open menu">
+            <i class="bi bi-list"></i>
+          </button>
+          <div class="min-w-0">
+            <nav aria-label="breadcrumb" class="extra-small text-muted lh-1 mb-1">
+              <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="/overview.html" class="text-decoration-none text-muted">Console</a></li>
+                <li class="breadcrumb-item active text-secondary" aria-current="page">Settings, Backup & Retention</li>
+              </ol>
+            </nav>
+            <div class="fw-semibold small text-truncate">Settings, Backup & Retention</div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <form id="globalSearchForm" class="ri-global-search position-relative d-none d-md-block" role="search">
+            <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-2 text-muted small"></i>
+            <input type="search" id="globalSearchInput" class="form-control form-control-sm ps-4" placeholder="Search assets, domains, renewals…">
+          </form>
+
+          <a href="/notifications.html" class="btn btn-outline-secondary btn-sm position-relative" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            <span id="navUnreadDot" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none extra-small">0</span>
+          </a>
+
+          <div class="dropdown">
+            <button class="btn btn-light border btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-person-circle text-secondary"></i>
+              <span class="d-none d-sm-inline small fw-medium">Demo Admin</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+              <li class="px-3 py-2 border-bottom">
+                <div class="fw-semibold text-truncate">Demo Admin</div>
+                <div class="text-muted extra-small text-truncate">demo.admin@demo.example</div>
+                <span class="badge bg-warning-subtle text-warning-emphasis border mt-1">DEMO / PREVIEW</span>
+              </li>
+              <li><a class="dropdown-item" href="/settings.html"><i class="bi bi-sliders me-2"></i>Settings &amp; Retention</a></li>
+            </ul>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Body -->
+      <main class="ri-content">
+        <div class="alert alert-warning border-warning-subtle py-2 px-3 small d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="note">
+          <div>
+            <i class="bi bi-info-circle-fill me-1"></i>
+            <strong>DEMO / MOCK DATA — Preview Only:</strong>
+            Fictional in-memory records for dashboard UI testing. No live SQLite database or external integrations are connected.
+          </div>
+          <div class="d-flex align-items-center flex-wrap gap-1">
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Mock Mode</span>
+          </div>
+        </div>
+        <div id="globalAlertHost"></div>
+        <div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Settings, Backup &amp; Retention</h1>
+    <p class="ri-page-subtitle">Read-only technical configuration defaults, live Option B 10-day retention counts, and integration readiness.</p>
+  </div>
+</div>
+
+<div id="settingsHost" data-can-manage="1">
+  <div class="row g-3 mb-4">
+    <!-- Read-Only Technical Defaults -->
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">Approved Operational Defaults</h2>
+          <span class="badge bg-light text-dark border extra-small">Read-only in Phase 4</span>
+        </div>
+        <div class="ri-card-body">
+          <dl class="row small mb-0">
+            <dt class="col-sm-6 text-muted">Expiry Warning Threshold</dt>
+            <dd id="setThreshold" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Retention Period (Option B)</dt>
+            <dd id="setRetentionDays" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Display Timezone</dt>
+            <dd id="setTimezone" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Daily Monitoring Target</dt>
+            <dd id="setMonitorTime" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Active Workbook State</dt>
+            <dd id="setWbState" class="col-sm-6 fw-semibold">Not recorded</dd>
+
+            <dt class="col-sm-6 text-muted">Storage Timestamp Zone</dt>
+            <dd class="col-sm-6 fw-semibold">UTC</dd>
+          </dl>
+          <div class="extra-small text-muted border-top pt-2 mt-3">
+            Editing system settings via the UI is deferred to a later phase. Values shown above reflect live server defaults.
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Integration & Backup Readiness -->
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">External Integrations &amp; Backups</h2>
+        </div>
+        <div class="ri-card-body">
+          <ul id="settingsIntegrationList" class="list-group list-group-flush small"></ul>
+          <div class="extra-small text-muted border-top pt-2 mt-3">
+            Secrets and API credentials are never displayed in the browser. Any backups created later are strictly capped at 10-day retention and expired backup restoration is blocked.
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Gmail API / Google OAuth 2.0 Integration (Admin Only) -->
+  <div class="ri-card mb-4" id="gmailIntegrationCard">
+    <div class="ri-card-header">
+      <div>
+        <h2 class="ri-card-title">Gmail API / OAuth 2.0 Email Delivery</h2>
+        <div class="extra-small text-muted">Minimum scope (<code>gmail.send</code>) · Tokens encrypted at rest · Separate <code>notification_worker.py</code> process</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span id="gmailConnBadge" class="badge bg-secondary-subtle text-secondary border extra-small">Not configured</span>
+        <button id="btnGmailConnect" type="button" class="btn btn-primary btn-sm">Connect Gmail</button>
+        <button id="btnGmailToggleDelivery" type="button" class="btn btn-outline-primary btn-sm d-none">Enable Email Delivery</button>
+        <button id="btnGmailDisconnect" type="button" class="btn btn-outline-danger btn-sm d-none">Disconnect</button>
+      </div>
+    </div>
+    <div class="ri-card-body">
+      <div class="row g-3">
+        <div class="col-12 col-lg-7">
+          <dl class="row small mb-0">
+            <dt class="col-sm-5 text-muted">Connection Status</dt>
+            <dd id="gmStatus" class="col-sm-7 fw-semibold">NOT_CONFIGURED</dd>
+
+            <dt class="col-sm-5 text-muted">Connected Sender</dt>
+            <dd id="gmSender" class="col-sm-7">Not connected</dd>
+
+            <dt class="col-sm-5 text-muted">OAuth Env Configuration</dt>
+            <dd id="gmOAuthConfig" class="col-sm-7">Missing required env vars</dd>
+
+            <dt class="col-sm-5 text-muted">Last Connection Check</dt>
+            <dd id="gmLastChecked" class="col-sm-7">Not recorded</dd>
+
+            <dt class="col-sm-5 text-muted">Last Accepted Send (IST)</dt>
+            <dd id="gmLastSent" class="col-sm-7">Not recorded</dd>
+
+            <dt class="col-sm-5 text-muted">Delivery Worker Status</dt>
+            <dd id="gmWorkerStatus" class="col-sm-7">Not started</dd>
+
+            <dt class="col-sm-5 text-muted">Last Error Summary</dt>
+            <dd id="gmLastError" class="col-sm-7 text-danger">—</dd>
+          </dl>
+        </div>
+        <div class="col-12 col-lg-5">
+          <div class="border rounded p-3 bg-light h-100">
+            <div class="extra-small text-muted fw-semibold text-uppercase mb-2">Outbound Queue Summary</div>
+            <div class="row g-2 small">
+              <div class="col-6"><span class="text-muted extra-small d-block">Pending</span><strong id="gmCountPending">0</strong></div>
+              <div class="col-6"><span class="text-muted extra-small d-block">Retry</span><strong id="gmCountRetry">0</strong></div>
+              <div class="col-6"><span class="text-muted extra-small d-block">Failed</span><strong id="gmCountFailed" class="text-danger">0</strong></div>
+              <div class="col-6"><span class="text-muted extra-small d-block">Blocked</span><strong id="gmCountBlocked" class="text-warning-emphasis">0</strong></div>
+            </div>
+            <div class="extra-small text-muted border-top pt-2 mt-2">
+              OAuth credentials and refresh tokens are encrypted server-side and are never displayed in the browser. Gmail API acceptance does not guarantee inbox placement.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-top mt-3 pt-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+          <div>
+            <h3 class="h6 mb-0 small fw-semibold">Incoming Gmail Replies (Optional Read-Only · DEMO)</h3>
+            <div class="extra-small text-muted">Requires explicit opt-in reconnect with <code>gmail.readonly</code> (separate from outgoing <code>gmail.send</code>). Simulated only in Preview mode.</div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <span id="gmIncomingScopeBadge" class="badge bg-secondary-subtle text-secondary border extra-small">Send-only</span>
+            <button id="btnGmailConnectIncoming" type="button" class="btn btn-outline-primary btn-sm">Reconnect with Read-Only</button>
+            <button id="btnGmailToggleIncoming" type="button" class="btn btn-outline-secondary btn-sm d-none">Enable Incoming Polling</button>
+          </div>
+        </div>
+        <dl class="row small mb-0">
+          <dt class="col-sm-4 col-lg-3 text-muted">Incoming Polling</dt>
+          <dd id="gmIncomingStatus" class="col-sm-8 col-lg-3 fw-semibold">Disabled</dd>
+          <dt class="col-sm-4 col-lg-3 text-muted">Last Incoming Poll (IST)</dt>
+          <dd id="gmLastIncomingPoll" class="col-sm-8 col-lg-3">Not recorded</dd>
+          <dt class="col-sm-4 col-lg-3 text-muted">Last Incoming Error</dt>
+          <dd id="gmLastIncomingError" class="col-sm-8 col-lg-9 text-danger">—</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <!-- Browser & Mobile Web Push Notifications (DEMO / MOCK DATA) -->
+  <div class="ri-card mb-4" id="webPushCard">
+    <div class="ri-card-header">
+      <div>
+        <h2 class="ri-card-title">Browser &amp; Mobile Push Notifications (Web Push / VAPID)</h2>
+        <div class="extra-small text-muted">DEMO / MOCK DATA · No real browser push, VAPID requests, or Service Worker registration in Preview mode</div>
+      </div>
+      <div class="d-flex flex-wrap gap-2 align-items-center">
+        <span id="pushConnBadge" class="badge bg-secondary-subtle text-secondary border extra-small">NOT_CONFIGURED (DEMO)</span>
+        <button id="btnPushEnable" type="button" class="btn btn-primary btn-sm">Enable Push</button>
+        <button id="btnPushLocalTest" type="button" class="btn btn-outline-secondary btn-sm d-none">Foreground Test Alert</button>
+      </div>
+    </div>
+    <div class="ri-card-body">
+      <div class="row g-3 mb-3">
+        <div class="col-12 col-lg-7">
+          <dl class="row small mb-0">
+            <dt class="col-sm-5 text-muted">Push Service Status</dt>
+            <dd id="pushStatusText" class="col-sm-7 fw-semibold">NOT_CONFIGURED (DEMO)</dd>
+
+            <dt class="col-sm-5 text-muted">Browser Permission</dt>
+            <dd id="pushPermissionText" class="col-sm-7">DEFAULT</dd>
+
+            <dt class="col-sm-5 text-muted">Active Device Subscriptions</dt>
+            <dd id="pushActiveSubCount" class="col-sm-7">0</dd>
+
+            <dt class="col-sm-5 text-muted">Last Successful Push (IST)</dt>
+            <dd id="pushLastSuccess" class="col-sm-7">Not recorded</dd>
+
+            <dt class="col-sm-5 text-muted">HTTPS &amp; VAPID Readiness</dt>
+            <dd id="pushReadinessNote" class="col-sm-7 text-muted">Checking…</dd>
+          </dl>
+        </div>
+        <div class="col-12 col-lg-5">
+          <div class="border rounded p-3 bg-light h-100">
+            <div class="extra-small text-muted fw-semibold text-uppercase mb-2">Push Queue Summary</div>
+            <div class="row g-2 small">
+              <div class="col-4"><span class="text-muted extra-small d-block">Pending</span><strong id="setPushCountPending">0</strong></div>
+              <div class="col-4"><span class="text-muted extra-small d-block">Failed</span><strong id="setPushCountFailed" class="text-danger">0</strong></div>
+              <div class="col-4"><span class="text-muted extra-small d-block">Blocked</span><strong id="setPushCountBlocked" class="text-warning-emphasis">0</strong></div>
+            </div>
+            <div class="extra-small text-muted border-top pt-2 mt-2">
+              In production, browser permission is only requested on explicit click. Closed-browser alerts require HTTPS Web Push; on iOS/iPadOS, install the app to the Home Screen first.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="border-top pt-3">
+        <div class="d-flex justify-content-between align-items-center mb-2">
+          <h3 class="h6 mb-0 small fw-semibold">Registered Devices &amp; Browsers (DEMO)</h3>
+          <span class="extra-small text-muted">10-day retention · Subscription secrets hidden</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table ri-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Device</th>
+                <th>Browser / Platform</th>
+                <th>Status</th>
+                <th>Last Success (IST)</th>
+                <th>Expires (IST)</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="pushSubTableBody"></tbody>
+          </table>
+        </div>
+        <div id="pushSubEmpty" class="ri-empty-state py-3 d-none">
+          <i class="bi bi-phone"></i>
+          <div class="small">No demo devices subscribed to Web Push.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Retention Overview & Manual Purge -->
+  <div class="ri-card mb-4">
+    <div class="ri-card-header">
+      <div>
+        <h2 class="ri-card-title">10-Day Complete-Deletion Retention (Option B)</h2>
+        <div class="extra-small text-muted">Applies to ALL retained records including administrator user accounts, renewal history, logs, and files.</div>
+      </div>
+      
+      <button id="btnRunPurge" type="button" class="btn btn-outline-danger btn-sm">
+        <i class="bi bi-trash3 me-1"></i>Purge Expired Records
+      </button>
+      
+    </div>
+    <div class="ri-card-body">
+      <div id="retentionCountsGrid" class="row g-2 mb-3"></div>
+      <div class="small text-muted bg-light border rounded p-3" id="physicalErasureNote"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Purge Confirmation Modal -->
+
+<div class="modal fade" id="purgeConfirmModal" tabindex="-1" aria-labelledby="purgeConfirmTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="purgeConfirmTitle">Run Retention Purge Now?</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        <p class="mb-2">This runs the approved <strong>10-day retention policy</strong> — it is <strong>not</strong> a delete-all operation.</p>
+        <p class="mb-0 text-muted">Only records and files that have reached or passed the 10-day UTC expiry boundary (including expired users, workbooks, renewal events, logs, and backups) are permanently purged, followed by SQLite compaction. Unexpired records younger than 10 days remain untouched.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button id="btnConfirmPurge" type="button" class="btn btn-danger btn-sm">Run Purge</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="offcanvas offcanvas-start text-white" style="background-color: var(--ri-sidebar-bg); width: 270px;" tabindex="-1" id="mobileDrawer" aria-label="Mobile navigation">
+    <div class="offcanvas-header border-bottom border-light border-opacity-10">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-shield-check text-info"></i>
+        <h5 class="offcanvas-title fs-6 mb-0">Renewal Intelligence</h5>
+      </div>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body p-2">
+      <ul class="ri-nav-list p-0">
+        <li><a href="/overview.html" class="ri-nav-link"><i class="bi bi-speedometer2"></i>Overview</a></li>
+        <li><a href="/assets.html" class="ri-nav-link"><i class="bi bi-table"></i>Current Assets</a></li>
+        <li><a href="/workbooks.html" class="ri-nav-link"><i class="bi bi-file-earmark-spreadsheet"></i>Workbook Management</a></li>
+        <li><a href="/pending.html" class="ri-nav-link"><i class="bi bi-hourglass-split"></i>Pending Verification</a></li>
+        <li><a href="/renewals.html" class="ri-nav-link"><i class="bi bi-clock-history"></i>Renewal History</a></li>
+        <li><a href="/ssl.html" class="ri-nav-link"><i class="bi bi-lock"></i>SSL Monitoring</a></li>
+        <li><a href="/domains.html" class="ri-nav-link"><i class="bi bi-globe2"></i>Domain Records</a></li>
+        <li><a href="/chat.html" class="ri-nav-link"><i class="bi bi-chat-square-text"></i>Agent Chat</a></li>
+        <li><a href="/contacts.html" class="ri-nav-link"><i class="bi bi-people"></i>Authorised Contacts</a></li>
+        <li><a href="/notifications.html" class="ri-nav-link"><i class="bi bi-bell"></i>Notifications</a></li>
+        <li><a href="/audit.html" class="ri-nav-link"><i class="bi bi-journal-text"></i>Conversation & Audit</a></li>
+        <li><a href="/settings.html" class="ri-nav-link active"><i class="bi bi-sliders"></i>Settings</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    window.RI_PREVIEW_CONFIG = { mockMode: true, label: "DEMO / MOCK DATA" };
+  </script>
+  <script src="/static/js/api.js"></script>
+  <script src="/preview/mock-data.js"></script>
+  <script src="/preview/mock-api.js"></script>
+  <script src="/static/js/modules/layout.js"></script>
+  <script src="/static/js/modules/push.js"></script>
+  <script src="/static/js/modules/settings.js"></script>
+</body>
+</html>

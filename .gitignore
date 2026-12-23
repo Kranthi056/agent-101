@@ -1,0 +1,26 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Python / Flask
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+
+# Runtime database, uploads, and backups (never commit user data)
+storage/active/*
+storage/uploads/*
+storage/backups/*
+storage/database/*
+!storage/active/.gitkeep
+!storage/uploads/.gitkeep
+!storage/backups/.gitkeep
+!storage/database/.gitkeep

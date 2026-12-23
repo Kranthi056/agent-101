@@ -1,0 +1,6 @@
+{
+  "name": "Website, SSL & Domain Renewal Intelligence Agent",
+  "description": "Monitors website assets, domain expirations, SSL certificates, renewal workflows, pending verifications, and authorised notifications.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

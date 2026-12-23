@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+{% block title %}Renewal History{% endblock %}
+{% block page_heading %}All Renewals / History (Sheet 3){% endblock %}
+
+{% block content %}
+<div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Renewal History</h1>
+    <p class="ri-page-subtitle">Separate, chronological log of verified Domain and SSL renewal events from Sheet 3.</p>
+  </div>
+</div>
+
+<!-- Strict 10-Day Retention Notice -->
+<div class="alert alert-info border-info-subtle d-flex align-items-start gap-2 small mb-3" role="note">
+  <i class="bi bi-info-circle-fill mt-1 flex-shrink-0"></i>
+  <div>
+    <strong>10-Day Retention Policy (Option B):</strong> Renewal history is <strong>not</strong> stored permanently. All renewal events expire and are permanently purged 10 days after creation.
+  </div>
+</div>
+
+<!-- Summary Tiles -->
+<div class="row g-3 mb-3">
+  <div class="col-4">
+    <div class="ri-kpi py-3">
+      <div class="ri-kpi-label">All Retained Events</div>
+      <div id="renCountAll" class="ri-kpi-value fs-4">0</div>
+    </div>
+  </div>
+  <div class="col-4">
+    <div class="ri-kpi py-3">
+      <div class="ri-kpi-label">Domain Renewals</div>
+      <div id="renCountDomain" class="ri-kpi-value fs-4 text-primary">0</div>
+    </div>
+  </div>
+  <div class="col-4">
+    <div class="ri-kpi py-3">
+      <div class="ri-kpi-label">SSL Renewals</div>
+      <div id="renCountSsl" class="ri-kpi-value fs-4 text-success">0</div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters -->
+<div class="ri-card mb-3">
+  <div class="ri-card-body py-3">
+    <form id="renewalsFilterForm" class="row g-2 align-items-end">
+      <div class="col-12 col-md-5">
+        <label for="renewalsSearch" class="form-label extra-small text-muted mb-1">Search</label>
+        <input id="renewalsSearch" type="search" class="form-control form-control-sm" placeholder="Event ID, asset code, domain, provider, sender…">
+      </div>
+      <div class="col-6 col-md-3">
+        <label for="renewalsTypeFilter" class="form-label extra-small text-muted mb-1">Renewal Type</label>
+        <select id="renewalsTypeFilter" class="form-select form-select-sm">
+          <option value="">All (Domain &amp; SSL)</option>
+          <option value="DOMAIN">Domain Only</option>
+          <option value="SSL">SSL Only</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="renewalsSortDir" class="form-label extra-small text-muted mb-1">Order</label>
+        <select id="renewalsSortDir" class="form-select form-select-sm">
+          <option value="desc">Newest First</option>
+          <option value="asc">Oldest First</option>
+        </select>
+      </div>
+      <div class="col-12 col-md-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100">Apply</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Table Host -->
+<div id="renewalsContentHost">
+  <div class="ri-card">
+    <div class="ri-card-header">
+      <h2 class="ri-card-title">Verified Renewal Events</h2>
+      <span id="renewalsTotalBadge" class="badge bg-light text-dark border extra-small">0 events</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Event ID</th>
+            <th>Asset / Hostname</th>
+            <th>Type</th>
+            <th>Effective Date</th>
+            <th>Previous → New Expiry</th>
+            <th>Provider</th>
+            <th>Channel / Verification</th>
+            <th>Cost</th>
+            <th>Expires (IST)</th>
+          </tr>
+        </thead>
+        <tbody id="renewalsTableBody"></tbody>
+      </table>
+    </div>
+    <div id="renewalsEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-clock-history"></i>
+      <div class="small">No renewal events match the selected filter within the 10-day retention window.</div>
+    </div>
+    <div class="ri-card-header border-top border-bottom-0 rounded-bottom">
+      <div id="renewalsPageMeta" class="extra-small text-muted">Showing 0 of 0</div>
+      <nav aria-label="Renewal history pagination">
+        <ul id="renewalsPagination" class="pagination pagination-sm mb-0"></ul>
+      </nav>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/renewals.js') }}"></script>
+{% endblock %}

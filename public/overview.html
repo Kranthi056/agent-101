@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="preview-mock-mode">
+  <title>Overview — Website, SSL &amp; Domain Renewal Intelligence Agent</title>
+  <meta name="description" content="Monitors website assets, domain expirations, SSL certificates, renewal workflows, pending verifications, and authorised notifications.">
+  <meta property="og:title" content="Website, SSL &amp; Domain Renewal Intelligence Agent">
+  <meta property="og:description" content="Monitors website assets, domain expirations, SSL certificates, renewal workflows, pending verifications, and authorised notifications.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="/static/css/dashboard.css" rel="stylesheet">
+  <link href="/static/css/components.css" rel="stylesheet">
+  <link href="/static/css/responsive.css" rel="stylesheet">
+</head>
+<body>
+  <div class="ri-shell">
+    <!-- Collapsible Desktop Sidebar -->
+    <aside id="riSidebar" class="ri-sidebar" aria-label="Main Navigation">
+      <a href="/overview.html" class="ri-brand">
+        <span class="ri-brand-icon"><i class="bi bi-shield-check"></i></span>
+        <span class="ri-brand-text lh-sm">
+          <span class="d-block fw-semibold small">Renewal Intelligence</span>
+          <span class="d-block text-white-50 extra-small">Website, SSL &amp; Domain</span>
+        </span>
+      </a>
+
+      <div class="ri-nav-section">Monitoring</div>
+      <ul class="ri-nav-list">
+        <li><a href="/overview.html" class="ri-nav-link active"><i class="bi bi-speedometer2"></i><span class="ri-label">Overview</span></a></li>
+        <li><a href="/assets.html" class="ri-nav-link"><i class="bi bi-table"></i><span class="ri-label">Current Assets</span></a></li>
+        <li><a href="/workbooks.html" class="ri-nav-link"><i class="bi bi-file-earmark-spreadsheet"></i><span class="ri-label">Workbook Management</span></a></li>
+      </ul>
+      <div class="ri-nav-section">Lifecycle</div>
+      <ul class="ri-nav-list">
+        <li><a href="/pending.html" class="ri-nav-link"><i class="bi bi-hourglass-split"></i><span class="ri-label">Pending Verification</span></a></li>
+        <li><a href="/renewals.html" class="ri-nav-link"><i class="bi bi-clock-history"></i><span class="ri-label">Renewal History</span></a></li>
+        <li><a href="/ssl.html" class="ri-nav-link"><i class="bi bi-lock"></i><span class="ri-label">SSL Monitoring</span></a></li>
+        <li><a href="/domains.html" class="ri-nav-link"><i class="bi bi-globe2"></i><span class="ri-label">Domain Records</span></a></li>
+      </ul>
+      <div class="ri-nav-section">Agent & Governance</div>
+      <ul class="ri-nav-list">
+        <li><a href="/chat.html" class="ri-nav-link"><i class="bi bi-chat-square-text"></i><span class="ri-label">Agent Chat</span></a></li>
+        <li><a href="/contacts.html" class="ri-nav-link"><i class="bi bi-people"></i><span class="ri-label">Authorised Contacts</span></a></li>
+        <li><a href="/notifications.html" class="ri-nav-link"><i class="bi bi-bell"></i><span class="ri-label">Notifications</span></a></li>
+        <li><a href="/audit.html" class="ri-nav-link"><i class="bi bi-journal-text"></i><span class="ri-label">Conversation & Audit</span></a></li>
+        <li><a href="/settings.html" class="ri-nav-link"><i class="bi bi-sliders"></i><span class="ri-label">Settings</span></a></li>
+      </ul>
+
+      <div class="ri-sidebar-footer">
+        <button id="btnSidebarToggle" type="button" class="btn btn-sm btn-outline-light w-100 mb-2 d-flex align-items-center justify-content-center gap-2" aria-label="Collapse sidebar">
+          <i class="bi bi-layout-sidebar-inset"></i><span class="ri-label">Collapse</span>
+        </button>
+        <div class="ri-user-meta extra-small text-white-50 text-center">
+          Retention: 10 days · IST
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="ri-main">
+      <!-- Top Navigation Bar -->
+      <header class="ri-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileDrawer" aria-label="Open menu">
+            <i class="bi bi-list"></i>
+          </button>
+          <div class="min-w-0">
+            <nav aria-label="breadcrumb" class="extra-small text-muted lh-1 mb-1">
+              <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="/overview.html" class="text-decoration-none text-muted">Console</a></li>
+                <li class="breadcrumb-item active text-secondary" aria-current="page">Operations Overview</li>
+              </ol>
+            </nav>
+            <div class="fw-semibold small text-truncate">Operations Overview</div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <form id="globalSearchForm" class="ri-global-search position-relative d-none d-md-block" role="search">
+            <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-2 text-muted small"></i>
+            <input type="search" id="globalSearchInput" class="form-control form-control-sm ps-4" placeholder="Search assets, domains, renewals…">
+          </form>
+
+          <a href="/notifications.html" class="btn btn-outline-secondary btn-sm position-relative" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            <span id="navUnreadDot" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none extra-small">0</span>
+          </a>
+
+          <div class="dropdown">
+            <button class="btn btn-light border btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-person-circle text-secondary"></i>
+              <span class="d-none d-sm-inline small fw-medium">Demo Admin</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+              <li class="px-3 py-2 border-bottom">
+                <div class="fw-semibold text-truncate">Demo Admin</div>
+                <div class="text-muted extra-small text-truncate">demo.admin@demo.example</div>
+                <span class="badge bg-warning-subtle text-warning-emphasis border mt-1">DEMO / PREVIEW</span>
+              </li>
+              <li><a class="dropdown-item" href="/settings.html"><i class="bi bi-sliders me-2"></i>Settings &amp; Retention</a></li>
+            </ul>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Body -->
+      <main class="ri-content">
+        <div class="alert alert-warning border-warning-subtle py-2 px-3 small d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="note">
+          <div>
+            <i class="bi bi-info-circle-fill me-1"></i>
+            <strong>DEMO / MOCK DATA — Preview Only:</strong>
+            Fictional in-memory records for dashboard UI testing. No live SQLite database or external integrations are connected.
+          </div>
+          <div class="d-flex align-items-center flex-wrap gap-1">
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Mock Mode</span>
+          </div>
+        </div>
+        <div id="globalAlertHost"></div>
+        <div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Website, SSL &amp; Domain Overview</h1>
+    <p class="ri-page-subtitle">Real-time operational snapshot from the active 3-sheet workbook. Domain and SSL statuses are evaluated independently.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="/workbooks.html" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i>Manage Workbook
+    </a>
+    <a href="/assets.html" class="btn btn-primary btn-sm">
+      <i class="bi bi-table me-1"></i>View Current Assets
+    </a>
+  </div>
+</div>
+
+<!-- No Active Workbook Banner -->
+<div id="overviewNoWorkbook" class="alert alert-warning border-warning-subtle d-none align-items-start gap-2 mb-4" role="status">
+  <i class="bi bi-exclamation-circle-fill fs-5 flex-shrink-0"></i>
+  <div>
+    <div class="fw-semibold">No Active Workbook</div>
+    <div class="small" id="overviewNoWorkbookMsg">No active sheet is available. Please upload the current workbook to continue.</div>
+    <a href="/workbooks.html" class="btn btn-warning btn-sm mt-2">Upload Current Workbook</a>
+  </div>
+</div>
+
+<!-- Loading State -->
+<div id="overviewLoading" class="ri-card p-4 text-center text-muted small mb-4">
+  <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading live dashboard metrics…
+</div>
+
+<!-- Main Dashboard Body -->
+<div id="overviewBody" class="d-none">
+  <!-- KPI Row -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="ri-kpi">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="ri-kpi-label">Active Assets</div>
+          <span class="ri-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-hdd-stack"></i></span>
+        </div>
+        <div id="kpiTotalAssets" class="ri-kpi-value">0</div>
+        <div id="kpiWorkbookName" class="ri-kpi-meta text-truncate">No active workbook</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="ri-kpi">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="ri-kpi-label">Needs Attention</div>
+          <span class="ri-kpi-icon bg-warning-subtle text-warning"><i class="bi bi-exclamation-triangle"></i></span>
+        </div>
+        <div id="kpiUrgentCount" class="ri-kpi-value">0</div>
+        <div id="kpiThresholdMeta" class="ri-kpi-meta">Upcoming or expired (15-day rule)</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="ri-kpi">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="ri-kpi-label">Pending Verification</div>
+          <span class="ri-kpi-icon bg-info-subtle text-info"><i class="bi bi-hourglass-split"></i></span>
+        </div>
+        <div id="kpiPendingCount" class="ri-kpi-value">0</div>
+        <div class="ri-kpi-meta"><a href="/pending.html" class="text-decoration-none">Open review queue</a></div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="ri-kpi">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="ri-kpi-label">Retained Renewals</div>
+          <span class="ri-kpi-icon bg-success-subtle text-success"><i class="bi bi-clock-history"></i></span>
+        </div>
+        <div id="kpiRenewalsCount" class="ri-kpi-value">0</div>
+        <div id="kpiRenewalsSplit" class="ri-kpi-meta">0 Domain · 0 SSL (10-day window)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Independent Domain & SSL Distributions -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title"><i class="bi bi-globe2 me-2 text-primary"></i>Domain Status Breakdown</h2>
+          <a href="/domains.html" class="small text-decoration-none">View Domains</a>
+        </div>
+        <div class="ri-card-body">
+          <div id="domainDistBar" class="ri-dist-bar mb-3" role="img" aria-label="Domain status distribution"></div>
+          <div id="domainDistLegend" class="row g-2 small"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title"><i class="bi bi-lock me-2 text-success"></i>SSL Certificate Breakdown</h2>
+          <a href="/ssl.html" class="small text-decoration-none">View SSL</a>
+        </div>
+        <div class="ri-card-body">
+          <div id="sslDistBar" class="ri-dist-bar mb-3" role="img" aria-label="SSL status distribution"></div>
+          <div id="sslDistLegend" class="row g-2 small"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upcoming Expiry Timeline + Integration Status -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-xl-8">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">Upcoming Expiries (Next 60 Days &amp; Overdue)</h2>
+          <span class="extra-small text-muted">Evaluated against Asia/Kolkata date</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table ri-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th>Type</th>
+                <th>Organisation</th>
+                <th>Expiry Date</th>
+                <th>Days Left</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="upcomingTableBody"></tbody>
+          </table>
+        </div>
+        <div id="upcomingEmpty" class="ri-empty-state d-none">
+          <i class="bi bi-calendar-check"></i>
+          <div class="small">No overdue or upcoming expiries within 60 days in the active workbook.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-4">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">System &amp; Integration Readiness</h2>
+        </div>
+        <div class="ri-card-body">
+          <ul id="integrationList" class="list-group list-group-flush small"></ul>
+          <div class="border-top pt-3 mt-3 extra-small text-muted">
+            <div class="d-flex justify-content-between mb-1">
+              <span>Retention Policy</span>
+              <span class="fw-semibold text-dark">10 Days (Option B)</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span>Active Workbook Expires</span>
+              <span id="retentionWbExpiry" class="fw-semibold text-dark">Not recorded</span>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span>Display Timezone</span>
+              <span id="retentionTz" class="fw-semibold text-dark">Asia/Kolkata</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Renewals & Recent Activity -->
+  <div class="row g-3">
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">Recent Renewal Events</h2>
+          <a href="/renewals.html" class="small text-decoration-none">Full History</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table ri-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>Asset</th>
+                <th>Type</th>
+                <th>Effective Date</th>
+                <th>New Expiry</th>
+              </tr>
+            </thead>
+            <tbody id="recentRenewalsBody"></tbody>
+          </table>
+        </div>
+        <div id="recentRenewalsEmpty" class="ri-empty-state d-none py-4">
+          <i class="bi bi-clock-history"></i>
+          <div class="small">No renewal events recorded within the current 10-day retention window.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">Recent Audit Activity</h2>
+          
+          <a href="/audit.html" class="small text-decoration-none">Open Audit Log</a>
+          
+        </div>
+        <div class="ri-card-body p-0">
+          <ul id="recentActivityList" class="list-group list-group-flush small"></ul>
+          <div id="recentActivityEmpty" class="ri-empty-state d-none py-4">
+            <i class="bi bi-journal-text"></i>
+            <div class="small" id="recentActivityEmptyMsg">No audit activity recorded.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="offcanvas offcanvas-start text-white" style="background-color: var(--ri-sidebar-bg); width: 270px;" tabindex="-1" id="mobileDrawer" aria-label="Mobile navigation">
+    <div class="offcanvas-header border-bottom border-light border-opacity-10">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-shield-check text-info"></i>
+        <h5 class="offcanvas-title fs-6 mb-0">Renewal Intelligence</h5>
+      </div>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body p-2">
+      <ul class="ri-nav-list p-0">
+        <li><a href="/overview.html" class="ri-nav-link active"><i class="bi bi-speedometer2"></i>Overview</a></li>
+        <li><a href="/assets.html" class="ri-nav-link"><i class="bi bi-table"></i>Current Assets</a></li>
+        <li><a href="/workbooks.html" class="ri-nav-link"><i class="bi bi-file-earmark-spreadsheet"></i>Workbook Management</a></li>
+        <li><a href="/pending.html" class="ri-nav-link"><i class="bi bi-hourglass-split"></i>Pending Verification</a></li>
+        <li><a href="/renewals.html" class="ri-nav-link"><i class="bi bi-clock-history"></i>Renewal History</a></li>
+        <li><a href="/ssl.html" class="ri-nav-link"><i class="bi bi-lock"></i>SSL Monitoring</a></li>
+        <li><a href="/domains.html" class="ri-nav-link"><i class="bi bi-globe2"></i>Domain Records</a></li>
+        <li><a href="/chat.html" class="ri-nav-link"><i class="bi bi-chat-square-text"></i>Agent Chat</a></li>
+        <li><a href="/contacts.html" class="ri-nav-link"><i class="bi bi-people"></i>Authorised Contacts</a></li>
+        <li><a href="/notifications.html" class="ri-nav-link"><i class="bi bi-bell"></i>Notifications</a></li>
+        <li><a href="/audit.html" class="ri-nav-link"><i class="bi bi-journal-text"></i>Conversation & Audit</a></li>
+        <li><a href="/settings.html" class="ri-nav-link"><i class="bi bi-sliders"></i>Settings</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    window.RI_PREVIEW_CONFIG = { mockMode: true, label: "DEMO / MOCK DATA" };
+  </script>
+  <script src="/static/js/api.js"></script>
+  <script src="/preview/mock-data.js"></script>
+  <script src="/preview/mock-api.js"></script>
+  <script src="/static/js/modules/layout.js"></script>
+  <script src="/static/js/modules/overview.js"></script>
+</body>
+</html>

@@ -1,0 +1,52 @@
+/* Responsive breakpoints for tablet and mobile viewports */
+
+@media (max-width: 991.98px) {
+  .ri-sidebar {
+    display: none;
+  }
+
+  .ri-content {
+    padding: 1rem 0.85rem 1.75rem;
+  }
+
+  .ri-topbar {
+    padding: 0.55rem 0.85rem;
+  }
+
+  .ri-global-search {
+    display: none;
+  }
+}
+
+@media (max-width: 575.98px) {
+  .ri-page-title {
+    font-size: 1.05rem;
+  }
+
+  .ri-kpi-value {
+    font-size: 1.38rem;
+  }
+
+  .ri-chat-msg {
+    max-width: 94%;
+  }
+}
+
+/* Preserve compatibility for existing Workbooks page utility classes */
+.metric-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+  margin-bottom: 0.2rem;
+}
+
+.metric-value {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.max-w-220 {
+  max-width: 220px;
+}

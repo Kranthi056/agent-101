@@ -1,0 +1,653 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="preview-mock-mode">
+  <title>Workbook Management — Website, SSL &amp; Domain Renewal Intelligence Agent</title>
+  <meta name="description" content="Monitors website assets, domain expirations, SSL certificates, renewal workflows, pending verifications, and authorised notifications.">
+  <meta property="og:title" content="Website, SSL &amp; Domain Renewal Intelligence Agent">
+  <meta property="og:description" content="Monitors website assets, domain expirations, SSL certificates, renewal workflows, pending verifications, and authorised notifications.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet" crossorigin="anonymous">
+  <link href="/static/css/dashboard.css" rel="stylesheet">
+  <link href="/static/css/components.css" rel="stylesheet">
+  <link href="/static/css/responsive.css" rel="stylesheet">
+  <link href="/static/css/app.css" rel="stylesheet">
+</head>
+<body>
+  <div class="ri-shell">
+    <!-- Collapsible Desktop Sidebar -->
+    <aside id="riSidebar" class="ri-sidebar" aria-label="Main Navigation">
+      <a href="/overview.html" class="ri-brand">
+        <span class="ri-brand-icon"><i class="bi bi-shield-check"></i></span>
+        <span class="ri-brand-text lh-sm">
+          <span class="d-block fw-semibold small">Renewal Intelligence</span>
+          <span class="d-block text-white-50 extra-small">Website, SSL &amp; Domain</span>
+        </span>
+      </a>
+
+      <div class="ri-nav-section">Monitoring</div>
+      <ul class="ri-nav-list">
+        <li><a href="/overview.html" class="ri-nav-link"><i class="bi bi-speedometer2"></i><span class="ri-label">Overview</span></a></li>
+        <li><a href="/assets.html" class="ri-nav-link"><i class="bi bi-table"></i><span class="ri-label">Current Assets</span></a></li>
+        <li><a href="/workbooks.html" class="ri-nav-link active"><i class="bi bi-file-earmark-spreadsheet"></i><span class="ri-label">Workbook Management</span></a></li>
+      </ul>
+      <div class="ri-nav-section">Lifecycle</div>
+      <ul class="ri-nav-list">
+        <li><a href="/pending.html" class="ri-nav-link"><i class="bi bi-hourglass-split"></i><span class="ri-label">Pending Verification</span></a></li>
+        <li><a href="/renewals.html" class="ri-nav-link"><i class="bi bi-clock-history"></i><span class="ri-label">Renewal History</span></a></li>
+        <li><a href="/ssl.html" class="ri-nav-link"><i class="bi bi-lock"></i><span class="ri-label">SSL Monitoring</span></a></li>
+        <li><a href="/domains.html" class="ri-nav-link"><i class="bi bi-globe2"></i><span class="ri-label">Domain Records</span></a></li>
+      </ul>
+      <div class="ri-nav-section">Agent & Governance</div>
+      <ul class="ri-nav-list">
+        <li><a href="/chat.html" class="ri-nav-link"><i class="bi bi-chat-square-text"></i><span class="ri-label">Agent Chat</span></a></li>
+        <li><a href="/contacts.html" class="ri-nav-link"><i class="bi bi-people"></i><span class="ri-label">Authorised Contacts</span></a></li>
+        <li><a href="/notifications.html" class="ri-nav-link"><i class="bi bi-bell"></i><span class="ri-label">Notifications</span></a></li>
+        <li><a href="/audit.html" class="ri-nav-link"><i class="bi bi-journal-text"></i><span class="ri-label">Conversation & Audit</span></a></li>
+        <li><a href="/settings.html" class="ri-nav-link"><i class="bi bi-sliders"></i><span class="ri-label">Settings</span></a></li>
+      </ul>
+
+      <div class="ri-sidebar-footer">
+        <button id="btnSidebarToggle" type="button" class="btn btn-sm btn-outline-light w-100 mb-2 d-flex align-items-center justify-content-center gap-2" aria-label="Collapse sidebar">
+          <i class="bi bi-layout-sidebar-inset"></i><span class="ri-label">Collapse</span>
+        </button>
+        <div class="ri-user-meta extra-small text-white-50 text-center">
+          Retention: 10 days · IST
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="ri-main">
+      <!-- Top Navigation Bar -->
+      <header class="ri-topbar">
+        <div class="d-flex align-items-center gap-2 min-w-0">
+          <button class="btn btn-outline-secondary btn-sm d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileDrawer" aria-label="Open menu">
+            <i class="bi bi-list"></i>
+          </button>
+          <div class="min-w-0">
+            <nav aria-label="breadcrumb" class="extra-small text-muted lh-1 mb-1">
+              <ol class="breadcrumb mb-0">
+                <li class="breadcrumb-item"><a href="/overview.html" class="text-decoration-none text-muted">Console</a></li>
+                <li class="breadcrumb-item active text-secondary" aria-current="page">Excel Workbook Management</li>
+              </ol>
+            </nav>
+            <div class="fw-semibold small text-truncate">Excel Workbook Management</div>
+          </div>
+        </div>
+
+        <div class="d-flex align-items-center gap-2">
+          <form id="globalSearchForm" class="ri-global-search position-relative d-none d-md-block" role="search">
+            <i class="bi bi-search position-absolute top-50 start-0 translate-middle-y ms-2 text-muted small"></i>
+            <input type="search" id="globalSearchInput" class="form-control form-control-sm ps-4" placeholder="Search assets, domains, renewals…">
+          </form>
+
+          <a href="/notifications.html" class="btn btn-outline-secondary btn-sm position-relative" aria-label="Notifications">
+            <i class="bi bi-bell"></i>
+            <span id="navUnreadDot" class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger d-none extra-small">0</span>
+          </a>
+
+          <div class="dropdown">
+            <button class="btn btn-light border btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+              <i class="bi bi-person-circle text-secondary"></i>
+              <span class="d-none d-sm-inline small fw-medium">Demo Admin</span>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end shadow-sm small">
+              <li class="px-3 py-2 border-bottom">
+                <div class="fw-semibold text-truncate">Demo Admin</div>
+                <div class="text-muted extra-small text-truncate">demo.admin@demo.example</div>
+                <span class="badge bg-warning-subtle text-warning-emphasis border mt-1">DEMO / PREVIEW</span>
+              </li>
+              <li><a class="dropdown-item" href="/settings.html"><i class="bi bi-sliders me-2"></i>Settings &amp; Retention</a></li>
+            </ul>
+          </div>
+        </div>
+      </header>
+
+      <!-- Page Body -->
+      <main class="ri-content">
+        <div class="alert alert-warning border-warning-subtle py-2 px-3 small d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3" role="note">
+          <div>
+            <i class="bi bi-info-circle-fill me-1"></i>
+            <strong>DEMO / MOCK DATA — Preview Only:</strong>
+            Fictional in-memory records for dashboard UI testing. No live SQLite database or external integrations are connected.
+          </div>
+          <div class="d-flex align-items-center flex-wrap gap-1">
+            <span class="badge bg-warning-subtle text-warning-emphasis border border-warning-subtle">Mock Mode</span>
+    <button type="button" id="btnRestoreDemo" class="btn btn-outline-dark btn-sm py-0 px-2 ms-2"><i class="bi bi-arrow-counterclockwise me-1"></i>Restore Demo Workbook</button>
+          </div>
+        </div>
+        <div id="globalAlertHost"></div>
+        <div id="alertContainer" class="mb-3"></div>
+
+<!-- No Active Workbook Guard Banner -->
+<div id="noActiveBanner" class="alert alert-warning border-warning-subtle d-flex align-items-start gap-2 d-none" role="status">
+  <i class="bi bi-exclamation-circle-fill fs-5 mt-0 flex-shrink-0"></i>
+  <div>
+    <div class="fw-semibold">No Active Workbook</div>
+    <div class="small" id="noActiveMessage">No active sheet is available. Please upload the current workbook to continue.</div>
+    <div class="extra-small text-muted mt-1">All sheet-dependent monitoring, agent queries, and export actions remain blocked. The system never falls back to older or deleted workbooks.</div>
+  </div>
+</div>
+
+<!-- Status Overview Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-12 col-xl-8">
+    <div class="card border shadow-none h-100">
+      <div class="card-header bg-white py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+        <div>
+          <h2 class="h6 mb-0 fw-semibold">Active Workbook Status</h2>
+          <div class="text-muted extra-small">Single active 3-sheet workbook contract: Current, Updated / Pending Verification, All Renewals / History</div>
+        </div>
+        <span id="activeStateBadge" class="badge rounded-1 text-bg-success">
+          ACTIVE_WORKBOOK_READY
+        </span>
+      </div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-sm-6 col-md-4">
+            <div class="metric-label">Active Workbook Name</div>
+            <div id="statusFilename" class="metric-value text-truncate">
+              —
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-4">
+            <div class="metric-label">Validation Status</div>
+            <div id="statusValidation" class="metric-value">
+              —
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-4">
+            <div class="metric-label">Records (Current / Pending / Renewals)</div>
+            <div id="statusCounts" class="metric-value">
+              —
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-4">
+            <div class="metric-label">Upload Date (IST)</div>
+            <div id="statusUploadedAt" class="metric-value small">
+              —
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-4">
+            <div class="metric-label">Last Successful Import (IST)</div>
+            <div id="statusImportedAt" class="metric-value small">
+              —
+            </div>
+          </div>
+          <div class="col-sm-6 col-md-4">
+            <div class="metric-label">10-Day Retention Expiry (IST)</div>
+            <div id="statusExpiresAt" class="metric-value small text-danger-emphasis">
+              —
+            </div>
+          </div>
+        </div>
+
+        <hr class="my-3">
+
+        <!-- Main Actions Toolbar -->
+        <div class="d-flex flex-wrap gap-2">
+          
+          <label class="btn btn-primary btn-sm mb-0" for="workbookFileInput">
+            <i class="bi bi-upload me-1"></i>Upload Workbook
+          </label>
+          <input type="file" id="workbookFileInput" accept=".xlsx" class="d-none">
+          
+          <button type="button" id="btnPreviewActive" class="btn btn-outline-secondary btn-sm" >
+            <i class="bi bi-eye me-1"></i>Preview Active
+          </button>
+          <a href="/api/workbooks/active/export" id="btnExportWorkbook" class="btn btn-outline-secondary btn-sm " aria-disabled="false">
+            <i class="bi bi-download me-1"></i>Export Workbook
+          </a>
+          
+          <button type="button" id="btnDeleteActive" class="btn btn-outline-danger btn-sm ms-sm-auto" >
+            <i class="bi bi-trash3 me-1"></i>Delete Active Workbook
+          </button>
+          
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Retention Policy Card -->
+  <div class="col-12 col-xl-4">
+    <div class="card border shadow-none h-100">
+      <div class="card-header bg-white py-3 d-flex align-items-center justify-content-between">
+        <h2 class="h6 mb-0 fw-semibold">10-Day Complete Retention</h2>
+        <span class="badge bg-info-subtle text-info-emphasis rounded-1">Option B</span>
+      </div>
+      <div class="card-body d-flex flex-column justify-content-between">
+        <div>
+          <p class="small text-muted mb-3">
+            All retained assets, pending updates, renewal history, uploaded workbooks, audit logs, and backups automatically expire and purge after <strong>10 days</strong>. No permanent renewal history is kept. Manual purge only deletes expired items; records younger than 10 days remain untouched.
+          </p>
+          <dl class="row small mb-2">
+            <dt class="col-7 text-muted fw-normal">Assets retained</dt>
+            <dd class="col-5 text-end fw-semibold mb-1" id="retAssets">0</dd>
+            <dt class="col-7 text-muted fw-normal">Pending updates</dt>
+            <dd class="col-5 text-end fw-semibold mb-1" id="retPending">0</dd>
+            <dt class="col-7 text-muted fw-normal">Renewal events</dt>
+            <dd class="col-5 text-end fw-semibold mb-1" id="retRenewals">0</dd>
+            <dt class="col-7 text-muted fw-normal">Audit records</dt>
+            <dd class="col-5 text-end fw-semibold mb-0" id="retAudit">0</dd>
+          </dl>
+        </div>
+        
+        <button type="button" id="btnPurgeExpired" class="btn btn-outline-secondary btn-sm w-100 mt-3">
+          <i class="bi bi-arrow-repeat me-1"></i>Run Expired Data Purge Now
+        </button>
+        
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Staged Upload Preview & Validation Panel (hidden until a file is uploaded or selected) -->
+<section id="previewPanel" class="card border shadow-none mb-4 d-none">
+  <div class="card-header bg-white py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div>
+      <h2 class="h6 mb-0 fw-semibold">Workbook Preview &amp; Validation Results</h2>
+      <div id="previewMeta" class="text-muted extra-small">No file selected</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      
+      <button type="button" id="btnInitialImport" class="btn btn-success btn-sm d-none">
+        <i class="bi bi-check2-circle me-1"></i>Confirm Initial Import
+      </button>
+      <button type="button" id="btnPreviewReplace" class="btn btn-warning btn-sm d-none">
+        <i class="bi bi-arrow-left-right me-1"></i>Replace Active Workbook
+      </button>
+      <button type="button" id="btnPreviewMerge" class="btn btn-primary btn-sm d-none">
+        <i class="bi bi-intersect me-1"></i>Merge Workbook
+      </button>
+      <button type="button" id="btnCancelUpload" class="btn btn-outline-secondary btn-sm d-none">
+        Cancel Import
+      </button>
+      
+      <button type="button" id="btnClosePreview" class="btn btn-outline-secondary btn-sm">Close</button>
+    </div>
+  </div>
+  <div class="card-body">
+    <div id="previewSummaryCards" class="row g-2 mb-3"></div>
+
+    <ul class="nav nav-tabs nav-sm mb-3" role="tablist">
+      <li class="nav-item"><button class="nav-link active" data-bs-toggle="tab" data-bs-target="#tabValidation" type="button">Validation Details</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabSheetCurrent" type="button">Sheet 1: Current</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabSheetPending" type="button">Sheet 2: Pending</button></li>
+      <li class="nav-item"><button class="nav-link" data-bs-toggle="tab" data-bs-target="#tabSheetRenewals" type="button">Sheet 3: Renewals</button></li>
+    </ul>
+
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="tabValidation">
+        <div id="validationDetailsContent" class="small"></div>
+      </div>
+      <div class="tab-pane fade" id="tabSheetCurrent">
+        <div class="table-responsive" id="sampleCurrentTable"></div>
+      </div>
+      <div class="tab-pane fade" id="tabSheetPending">
+        <div class="table-responsive" id="samplePendingTable"></div>
+      </div>
+      <div class="tab-pane fade" id="tabSheetRenewals">
+        <div class="table-responsive" id="sampleRenewalsTable"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- History & Guidance Tables -->
+<div class="row g-3">
+  <div class="col-12 col-xl-7">
+    <div class="card border shadow-none h-100">
+      <div class="card-header bg-white py-3">
+        <h2 class="h6 mb-0 fw-semibold">Workbook Upload History (Retained ≤ 10 Days)</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm table-hover align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Filename</th>
+              <th>State</th>
+              <th>Validation</th>
+              <th>Rows (C/P/R)</th>
+              <th>Uploaded (IST)</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody id="uploadHistoryBody">
+            
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-xl-5">
+    <div class="card border shadow-none h-100">
+      <div class="card-header bg-white py-3">
+        <h2 class="h6 mb-0 fw-semibold">Recent Processing Status</h2>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0 small">
+          <thead class="table-light">
+            <tr>
+              <th>Transition</th>
+              <th>Action</th>
+              <th>Time (IST)</th>
+            </tr>
+          </thead>
+          <tbody id="processingHistoryBody">
+            
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Guidance Metadata (former Notes sheet, never a 4th operational sheet) -->
+<div class="card border shadow-none mt-3" id="guidanceCard">
+  <div class="card-header bg-white py-2">
+    <h2 class="h6 mb-0 fw-semibold">Imported Application Guidance (Source Notes)</h2>
+  </div>
+  <div class="card-body py-2">
+    <ul class="small mb-0 ps-3" id="guidanceList"></ul>
+  </div>
+</div>
+
+<!-- Dynamic Custom Fields & Unmapped Columns (Prompt 12.4 DEMO) -->
+<section id="customFieldsSection" class="card border shadow-none mt-3">
+  <div class="card-header bg-white py-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
+    <div>
+      <h2 class="h6 mb-0 fw-semibold">Custom Workbook Fields &amp; Unmapped Columns (DEMO)</h2>
+      <div class="text-muted extra-small">Stores unfamiliar workbook columns safely without altering database tables. Custom date fields are <strong>never</strong> auto-monitored unless explicitly opted in.</div>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="button" id="btnAddCustomField" class="btn btn-primary btn-sm">
+        <i class="bi bi-plus-lg me-1"></i>New Field
+      </button>
+      <button type="button" id="btnRefreshCustomFields" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-arrow-clockwise me-1"></i>Refresh
+      </button>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Display Name</th>
+          <th>Raw Header</th>
+          <th>Data Type</th>
+          <th>Status</th>
+          <th>Monitoring</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody id="customFieldsBody">
+        <tr><td colspan="6" class="text-center text-muted py-3">Loading custom fields…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- Custom Field Configuration Modal -->
+<div class="modal fade" id="customFieldModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form class="modal-content" id="customFieldForm">
+      <div class="modal-header">
+        <h5 class="modal-title fs-6 fw-semibold" id="customFieldModalTitle">Configure Custom Field</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        <input type="hidden" id="cfFieldId" value="">
+        <div class="row g-3">
+          <div class="col-md-6">
+            <label for="cfDisplayName" class="form-label fw-medium">Display Name</label>
+            <input type="text" class="form-control form-control-sm" id="cfDisplayName" maxlength="120" required>
+          </div>
+          <div class="col-md-6">
+            <label for="cfRawHeader" class="form-label fw-medium">Raw Column Header</label>
+            <input type="text" class="form-control form-control-sm ri-mono" id="cfRawHeader" maxlength="120">
+          </div>
+          <div class="col-md-6">
+            <label for="cfDataType" class="form-label fw-medium">Data Type</label>
+            <select class="form-select form-select-sm" id="cfDataType">
+              <option value="text">text</option>
+              <option value="number">number</option>
+              <option value="decimal">decimal</option>
+              <option value="date">date</option>
+              <option value="datetime">datetime</option>
+              <option value="boolean">boolean</option>
+              <option value="url">url</option>
+              <option value="currency">currency</option>
+              <option value="select">select</option>
+            </select>
+          </div>
+          <div class="col-md-6">
+            <label for="cfStatus" class="form-label fw-medium">Status</label>
+            <select class="form-select form-select-sm" id="cfStatus">
+              <option value="DETECTED">DETECTED (unmapped)</option>
+              <option value="APPROVED">APPROVED (active &amp; exportable)</option>
+              <option value="ARCHIVED">ARCHIVED</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label for="cfDescription" class="form-label fw-medium">Description</label>
+            <input type="text" class="form-control form-control-sm" id="cfDescription" maxlength="300" placeholder="What this field records">
+          </div>
+          <div class="col-12 d-none" id="cfSelectOptionsGroup">
+            <label for="cfSelectOptions" class="form-label fw-medium">Allowed Options (comma-separated)</label>
+            <input type="text" class="form-control form-control-sm" id="cfSelectOptions" placeholder="e.g. Low, Medium, High">
+          </div>
+          <div class="col-12 border-top pt-3">
+            <div class="form-check form-switch mb-2">
+              <input class="form-check-input" type="checkbox" id="cfMonitoringEnabled">
+              <label class="form-check-label fw-medium" for="cfMonitoringEnabled">Enable Monitoring (explicit opt-in; date/datetime only)</label>
+            </div>
+            <div class="row g-2" id="cfMonitoringFields">
+              <div class="col-md-4">
+                <label for="cfMonitoringPurpose" class="form-label extra-small">Monitoring Purpose</label>
+                <input type="text" class="form-control form-control-sm" id="cfMonitoringPurpose" placeholder="e.g. Hosting contract renewal">
+              </div>
+              <div class="col-md-4">
+                <label for="cfVerificationMethod" class="form-label extra-small">Verification Method</label>
+                <input type="text" class="form-control form-control-sm" id="cfVerificationMethod" placeholder="e.g. Manual invoice check">
+              </div>
+              <div class="col-md-4">
+                <label for="cfNotificationRules" class="form-label extra-small">Notification Rules</label>
+                <input type="text" class="form-control form-control-sm" id="cfNotificationRules" placeholder="e.g. Notify 15 days prior">
+              </div>
+            </div>
+          </div>
+        </div>
+        <div id="cfModalError" class="alert alert-danger py-2 small mt-3 mb-0 d-none"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm" id="btnSaveCustomField">Save Field Definition</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Replace Confirmation Modal -->
+<div class="modal fade" id="replaceModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fs-6 fw-semibold">Confirm Active Workbook Replacement</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="replaceModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-warning btn-sm" id="btnConfirmReplace">Confirm Replacement</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Merge Confirmation Modal -->
+<div class="modal fade" id="mergeModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fs-6 fw-semibold">Confirm Workbook Merge</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="mergeModalBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnConfirmMerge">Apply Confirmed Merge</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title fs-6 fw-semibold text-danger">Delete Active Workbook</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        <p class="mb-2">You are about to permanently delete the active workbook: <strong id="deleteTargetName"></strong>.</p>
+        <ul class="text-muted mb-0 ps-3">
+          <li>All linked Current, Pending Verification, Renewal History, and Guidance records will be removed.</li>
+          <li>Workbook-dependent monitoring jobs and scheduled notifications will be cancelled.</li>
+          <li>The system will NOT fall back to any older workbook and will enter <strong>NO_ACTIVE_WORKBOOK</strong> state.</li>
+        </ul>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btnConfirmDelete">Yes, Delete Active Workbook</button>
+      </div>
+    </div>
+  </div>
+</div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Mobile Navigation Drawer -->
+  <div class="offcanvas offcanvas-start text-white" style="background-color: var(--ri-sidebar-bg); width: 270px;" tabindex="-1" id="mobileDrawer" aria-label="Mobile navigation">
+    <div class="offcanvas-header border-bottom border-light border-opacity-10">
+      <div class="d-flex align-items-center gap-2">
+        <i class="bi bi-shield-check text-info"></i>
+        <h5 class="offcanvas-title fs-6 mb-0">Renewal Intelligence</h5>
+      </div>
+      <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body p-2">
+      <ul class="ri-nav-list p-0">
+        <li><a href="/overview.html" class="ri-nav-link"><i class="bi bi-speedometer2"></i>Overview</a></li>
+        <li><a href="/assets.html" class="ri-nav-link"><i class="bi bi-table"></i>Current Assets</a></li>
+        <li><a href="/workbooks.html" class="ri-nav-link active"><i class="bi bi-file-earmark-spreadsheet"></i>Workbook Management</a></li>
+        <li><a href="/pending.html" class="ri-nav-link"><i class="bi bi-hourglass-split"></i>Pending Verification</a></li>
+        <li><a href="/renewals.html" class="ri-nav-link"><i class="bi bi-clock-history"></i>Renewal History</a></li>
+        <li><a href="/ssl.html" class="ri-nav-link"><i class="bi bi-lock"></i>SSL Monitoring</a></li>
+        <li><a href="/domains.html" class="ri-nav-link"><i class="bi bi-globe2"></i>Domain Records</a></li>
+        <li><a href="/chat.html" class="ri-nav-link"><i class="bi bi-chat-square-text"></i>Agent Chat</a></li>
+        <li><a href="/contacts.html" class="ri-nav-link"><i class="bi bi-people"></i>Authorised Contacts</a></li>
+        <li><a href="/notifications.html" class="ri-nav-link"><i class="bi bi-bell"></i>Notifications</a></li>
+        <li><a href="/audit.html" class="ri-nav-link"><i class="bi bi-journal-text"></i>Conversation & Audit</a></li>
+        <li><a href="/settings.html" class="ri-nav-link"><i class="bi bi-sliders"></i>Settings</a></li>
+      </ul>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" crossorigin="anonymous"></script>
+  <script>
+    window.RI_PREVIEW_CONFIG = { mockMode: true, label: "DEMO / MOCK DATA" };
+  </script>
+  <script src="/static/js/api.js"></script>
+  <script src="/preview/mock-data.js"></script>
+  <script src="/preview/mock-api.js"></script>
+  <script src="/static/js/modules/layout.js"></script>
+  <script>
+    (function () {
+      function hydrateWorkbookUI(snap) {
+        var active = snap.active_workbook;
+        var hasActive = Boolean(snap.has_active_workbook && active);
+        var banner = document.getElementById("noActiveBanner");
+        if (banner) banner.classList.toggle("d-none", hasActive);
+        var badge = document.getElementById("activeStateBadge");
+        if (badge) {
+          badge.textContent = snap.system_state;
+          badge.className = "badge rounded-1 " + (hasActive ? "text-bg-success" : "text-bg-secondary");
+        }
+        document.getElementById("statusFilename").textContent = hasActive ? active.original_filename : "None";
+        document.getElementById("statusValidation").textContent = hasActive ? active.validation_status : "—";
+        document.getElementById("statusCounts").textContent = hasActive
+          ? (active.row_counts.current + " / " + active.row_counts.pending + " / " + active.row_counts.renewals)
+          : "0 / 0 / 0";
+        document.getElementById("statusUploadedAt").textContent = hasActive ? active.uploaded_at_display : "—";
+        document.getElementById("statusImportedAt").textContent = hasActive && active.imported_at_display ? active.imported_at_display : "—";
+        document.getElementById("statusExpiresAt").textContent = hasActive ? active.expires_at_display : "—";
+        var btnPrev = document.getElementById("btnPreviewActive");
+        if (btnPrev) btnPrev.disabled = !hasActive;
+        var btnDel = document.getElementById("btnDeleteActive");
+        if (btnDel) btnDel.disabled = !hasActive;
+        var btnExp = document.getElementById("btnExportWorkbook");
+        if (btnExp) { btnExp.classList.toggle("disabled", !hasActive); btnExp.setAttribute("aria-disabled", String(!hasActive)); }
+        if (snap.retention && snap.retention.retained_counts) {
+          var c = snap.retention.retained_counts;
+          document.getElementById("retAssets").textContent = c.assets;
+          document.getElementById("retPending").textContent = c.pending_updates;
+          document.getElementById("retRenewals").textContent = c.renewal_events;
+          document.getElementById("retAudit").textContent = c.audit_records;
+        }
+        var upBody = document.getElementById("uploadHistoryBody");
+        if (upBody) {
+          upBody.innerHTML = "";
+          (snap.upload_history || []).forEach(function (wb) {
+            var tr = document.createElement("tr");
+            var td1 = document.createElement("td"); td1.className = "fw-medium text-truncate max-w-220"; td1.textContent = wb.original_filename; tr.appendChild(td1);
+            var td2 = document.createElement("td"); var sp = document.createElement("span"); sp.className = "badge bg-light text-dark border"; sp.textContent = wb.state; td2.appendChild(sp); tr.appendChild(td2);
+            var td3 = document.createElement("td"); td3.className = wb.validation_status === "PASSED" ? "text-success fw-medium" : "text-danger fw-medium"; td3.textContent = wb.validation_status; tr.appendChild(td3);
+            var td4 = document.createElement("td"); td4.textContent = wb.row_counts.current + "/" + wb.row_counts.pending + "/" + wb.row_counts.renewals; tr.appendChild(td4);
+            var td5 = document.createElement("td"); td5.className = "text-muted"; td5.textContent = wb.uploaded_at_display; tr.appendChild(td5);
+            var td6 = document.createElement("td"); td6.className = "text-end";
+            var btn = document.createElement("button"); btn.type = "button"; btn.className = "btn btn-link btn-sm p-0 btn-inspect-wb"; btn.setAttribute("data-wb-id", wb.id); btn.textContent = "Inspect";
+            td6.appendChild(btn); tr.appendChild(td6); upBody.appendChild(tr);
+          });
+        }
+        var prBody = document.getElementById("processingHistoryBody");
+        if (prBody) {
+          prBody.innerHTML = "";
+          (snap.processing_history || []).forEach(function (h) {
+            var tr = document.createElement("tr");
+            var td1 = document.createElement("td"); td1.textContent = (h.from_state || "—") + " → " + h.to_state; tr.appendChild(td1);
+            var td2 = document.createElement("td"); td2.textContent = h.action; tr.appendChild(td2);
+            var td3 = document.createElement("td"); td3.className = "text-muted"; td3.textContent = h.created_at_display; tr.appendChild(td3);
+            prBody.appendChild(tr);
+          });
+        }
+        var gList = document.getElementById("guidanceList");
+        if (gList) {
+          gList.innerHTML = "";
+          (snap.guidance_entries || []).forEach(function (entry) {
+            var li = document.createElement("li"); li.className = "py-1"; li.textContent = entry.content; gList.appendChild(li);
+          });
+        }
+      }
+      window.WORKBOOK_INITIAL_STATE = window.RI_PREVIEW_API.getInitialWorkbookSnapshot();
+      window.WORKBOOK_CAN_MANAGE = true;
+      hydrateWorkbookUI(window.WORKBOOK_INITIAL_STATE);
+      var btnRestore = document.getElementById("btnRestoreDemo");
+      if (btnRestore) {
+        btnRestore.addEventListener("click", function () {
+          window.RI_PREVIEW_API.restoreDemoData();
+          window.location.reload();
+        });
+      }
+    })();
+  </script>
+  <script src="/static/js/modules/workbooks.js"></script>
+</body>
+</html>

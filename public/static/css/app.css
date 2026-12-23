@@ -1,0 +1,98 @@
+:root {
+  --sidebar-bg: #10243a;
+  --sidebar-width: 260px;
+  --surface-bg: #f4f6f9;
+  --card-border: #e2e8f0;
+  --accent-blue: #1d4ed8;
+}
+
+body {
+  background-color: var(--surface-bg);
+  color: #1e293b;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+.app-sidebar {
+  width: var(--sidebar-width);
+  background-color: var(--sidebar-bg);
+  color: #f8fafc;
+}
+
+.app-sidebar .nav-link {
+  color: rgba(255, 255, 255, 0.78);
+  font-size: 0.875rem;
+  border-radius: 0.375rem;
+  display: flex;
+  align-items: center;
+  padding: 0.55rem 0.75rem;
+}
+
+.app-sidebar .nav-link:hover:not(.disabled) {
+  background-color: rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.app-sidebar .nav-link.active {
+  background-color: var(--accent-blue);
+  color: #fff;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  background-color: rgba(29, 78, 216, 0.25);
+  color: #60a5fa;
+  font-size: 1.1rem;
+  flex-shrink: 0;
+}
+
+.app-topbar {
+  min-height: 58px;
+}
+
+.extra-small {
+  font-size: 0.75rem;
+}
+
+.card {
+  border-color: var(--card-border) !important;
+}
+
+.metric-label {
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #64748b;
+  margin-bottom: 0.2rem;
+}
+
+.metric-value {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.max-w-220 {
+  max-width: 220px;
+}
+
+.auth-body {
+  background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 100%);
+}
+
+.auth-card {
+  max-width: 440px;
+  border-radius: 0.75rem;
+}
+
+.nav-sm .nav-link {
+  font-size: 0.82rem;
+  padding: 0.4rem 0.8rem;
+}
+
+.diff-pill {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.2rem 0.45rem;
+  border-radius: 0.25rem;
+}

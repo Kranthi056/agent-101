@@ -1,0 +1,371 @@
+{% extends "base.html" %}
+{% block title %}Authorised Contacts{% endblock %}
+{% block page_heading %}Authorised Contacts{% endblock %}
+
+{% block content %}
+<div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Authorised Contacts</h1>
+    <p class="ri-page-subtitle">Manage authorised senders, independent email/phone identity verification, roles, and asset-level permissions. All contact records and challenges expire after 10 days.</p>
+  </div>
+  {% if can_manage %}
+  <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#addContactModal">
+    <i class="bi bi-person-plus me-1"></i>Add Contact
+  </button>
+  {% endif %}
+</div>
+
+{% if access_denied %}
+<div class="ri-card p-5 text-center">
+  <i class="bi bi-shield-lock fs-1 text-danger d-block mb-2"></i>
+  <h2 class="h6 fw-semibold mb-1">Administrator Access Required</h2>
+  <p class="small text-muted mb-3">Authorised contact identities, verification status, and asset assignments are restricted to SUPER_ADMIN and ADMIN roles.</p>
+  <a href="{{ url_for('dashboard.overview_page') }}" class="btn btn-outline-secondary btn-sm">Return to Overview</a>
+</div>
+{% else %}
+<div class="row g-2 mb-3">
+  <div class="col-md-6">
+    <div class="ri-card p-2 px-3 d-flex align-items-center justify-content-between">
+      <span class="small fw-medium"><i class="bi bi-envelope me-1"></i>Email Verification Delivery</span>
+      <span id="emailDeliveryBadge" class="badge bg-warning-subtle text-warning-emphasis border extra-small">Not Configured</span>
+    </div>
+  </div>
+  <div class="col-md-6">
+    <div class="ri-card p-2 px-3 d-flex align-items-center justify-content-between">
+      <span class="small fw-medium"><i class="bi bi-phone me-1"></i>Phone Verification Delivery</span>
+      <span id="phoneDeliveryBadge" class="badge bg-warning-subtle text-warning-emphasis border extra-small">Not Configured</span>
+    </div>
+  </div>
+</div>
+
+<div class="alert alert-info border-info-subtle small d-flex align-items-start gap-2 mb-3">
+  <i class="bi bi-shield-lock mt-1 flex-shrink-0"></i>
+  <div>
+    Email and phone verification are independent. Newly added contacts always start as <strong>Unverified</strong> and least-privilege (<strong>Assigned Only</strong>). Verification links and OTPs are stored as salted SHA-256 hashes only and are never displayed or logged.
+  </div>
+</div>
+
+<div id="contactsContentHost" data-can-manage="{{ '1' if can_manage else '0' }}">
+  <div class="ri-card">
+    <div class="ri-card-header">
+      <h2 class="ri-card-title">Contact Directory</h2>
+      <span id="contactsTotalBadge" class="badge bg-light text-dark border extra-small">0 contacts</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Email / Phone</th>
+            <th>Role</th>
+            <th>Verification</th>
+            <th>Auth Status</th>
+            <th>Asset Scope</th>
+            <th>Expires (IST)</th>
+            {% if can_manage %}<th class="text-end">Actions</th>{% endif %}
+          </tr>
+        </thead>
+        <tbody id="contactsTableBody"></tbody>
+      </table>
+    </div>
+    <div id="contactsEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-people"></i>
+      <div class="small">No authorised contacts recorded within the 10-day retention window.</div>
+    </div>
+  </div>
+</div>
+
+{% if can_manage %}
+<!-- Add Contact Modal -->
+<div class="modal fade" id="addContactModal" tabindex="-1" aria-labelledby="addContactTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="addContactForm" class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="addContactTitle">Add Authorised Contact</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="addContactError" class="alert alert-danger py-2 small d-none"></div>
+        <div class="mb-3">
+          <label for="contactName" class="form-label small fw-medium">Full Name *</label>
+          <input id="contactName" type="text" class="form-control form-control-sm" maxlength="200" required>
+        </div>
+        <div class="mb-3">
+          <label for="contactEmail" class="form-label small fw-medium">Email Address</label>
+          <input id="contactEmail" type="email" class="form-control form-control-sm" maxlength="255">
+        </div>
+        <div class="mb-3">
+          <label for="contactPhone" class="form-label small fw-medium">Phone Number</label>
+          <input id="contactPhone" type="tel" class="form-control form-control-sm" maxlength="32" placeholder="+91 ...">
+        </div>
+        <div class="row g-2 mb-2">
+          <div class="col-6">
+            <label for="contactRole" class="form-label small fw-medium">Role</label>
+            <select id="contactRole" class="form-select form-select-sm">
+              <option value="NOTIFY_ONLY">Notify Only</option>
+              <option value="READ_ONLY">Read Only</option>
+              <option value="APPROVER">Approver</option>
+              <option value="ADMIN">Admin</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label for="contactScope" class="form-label small fw-medium">Asset Scope</label>
+            <select id="contactScope" class="form-select form-select-sm">
+              <option value="ASSIGNED_ONLY">Assigned Only</option>
+              <option value="ALL">All Assets</option>
+            </select>
+          </div>
+        </div>
+        <div class="extra-small text-muted">At least one email or phone number is required. Channels start as Unverified.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Contact</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Edit Contact Modal -->
+<div class="modal fade" id="editContactModal" tabindex="-1" aria-labelledby="editContactTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="editContactForm" class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="editContactTitle">Edit Contact</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="editContactId">
+        <div id="editContactError" class="alert alert-danger py-2 small d-none"></div>
+        <div class="mb-3">
+          <label for="editContactName" class="form-label small fw-medium">Full Name *</label>
+          <input id="editContactName" type="text" class="form-control form-control-sm" maxlength="200" required>
+        </div>
+        <div class="mb-3">
+          <label for="editContactEmail" class="form-label small fw-medium">Email Address</label>
+          <input id="editContactEmail" type="email" class="form-control form-control-sm" maxlength="255">
+          <div id="editEmailHint" class="extra-small text-muted mt-1"></div>
+        </div>
+        <div class="mb-3">
+          <label for="editContactPhone" class="form-label small fw-medium">Phone Number</label>
+          <input id="editContactPhone" type="tel" class="form-control form-control-sm" maxlength="32">
+          <div id="editPhoneHint" class="extra-small text-muted mt-1"></div>
+        </div>
+        <div class="row g-2">
+          <div class="col-6">
+            <label for="editContactRole" class="form-label small fw-medium">Role</label>
+            <select id="editContactRole" class="form-select form-select-sm">
+              <option value="NOTIFY_ONLY">Notify Only</option>
+              <option value="READ_ONLY">Read Only</option>
+              <option value="APPROVER">Approver</option>
+              <option value="ADMIN">Admin</option>
+            </select>
+          </div>
+          <div class="col-6">
+            <label for="editContactScope" class="form-label small fw-medium">Asset Scope</label>
+            <select id="editContactScope" class="form-select form-select-sm">
+              <option value="ASSIGNED_ONLY">Assigned Only</option>
+              <option value="ALL">All Assets</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Changes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Verify & Replace Identity Modal -->
+<div class="modal fade" id="verifyContactModal" tabindex="-1" aria-labelledby="verifyContactTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="verifyContactTitle">Identity Verification &amp; Replacement</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="verifyContactId">
+        <div id="verifyFeedback" class="alert py-2 small d-none"></div>
+
+        <div class="row g-3">
+          <div class="col-md-6">
+            <div class="border rounded p-3 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-semibold"><i class="bi bi-envelope me-1"></i>Email Channel</span>
+                <span id="verifyEmailBadge" class="badge bg-light text-dark border extra-small">Unverified</span>
+              </div>
+              <div id="verifyCurrentEmail" class="small text-muted mb-2"></div>
+              <div id="verifyPendingEmail" class="extra-small text-warning-emphasis mb-2 d-none"></div>
+              <div class="d-grid gap-2">
+                <button type="button" id="btnRequestEmailVerify" class="btn btn-outline-primary btn-sm">Request Email Verification</button>
+              </div>
+              <hr class="my-3">
+              <label for="replacementEmailInput" class="form-label extra-small fw-medium">Replace Email (keeps current active until verified)</label>
+              <div class="input-group input-group-sm">
+                <input id="replacementEmailInput" type="email" class="form-control" maxlength="255" placeholder="new@example.com">
+                <button type="button" id="btnRequestEmailReplace" class="btn btn-outline-secondary">Send</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-md-6">
+            <div class="border rounded p-3 h-100">
+              <div class="d-flex justify-content-between align-items-center mb-2">
+                <span class="small fw-semibold"><i class="bi bi-phone me-1"></i>Phone Channel</span>
+                <span id="verifyPhoneBadge" class="badge bg-light text-dark border extra-small">Unverified</span>
+              </div>
+              <div id="verifyCurrentPhone" class="small text-muted mb-2"></div>
+              <div id="verifyPendingPhone" class="extra-small text-warning-emphasis mb-2 d-none"></div>
+              <div class="d-grid gap-2 mb-2">
+                <button type="button" id="btnRequestPhoneVerify" class="btn btn-outline-primary btn-sm">Request Phone OTP</button>
+              </div>
+              <label for="phoneOtpInput" class="form-label extra-small fw-medium">Enter 6-digit OTP to confirm</label>
+              <div class="input-group input-group-sm mb-2">
+                <input id="phoneOtpInput" type="text" class="form-control ri-mono" inputmode="numeric" maxlength="6" placeholder="000000">
+                <button type="button" id="btnConfirmPhoneOtp" class="btn btn-primary">Verify OTP</button>
+              </div>
+              <hr class="my-3">
+              <label for="replacementPhoneInput" class="form-label extra-small fw-medium">Replace Phone (keeps current active until verified)</label>
+              <div class="input-group input-group-sm">
+                <input id="replacementPhoneInput" type="tel" class="form-control" maxlength="32" placeholder="+91 ...">
+                <button type="button" id="btnRequestPhoneReplace" class="btn btn-outline-secondary">Send</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-3">
+          <div class="small fw-semibold mb-2">Recent Verification Challenges (metadata only — no secrets stored)</div>
+          <div class="table-responsive border rounded">
+            <table class="table table-sm ri-table mb-0">
+              <thead>
+                <tr>
+                  <th>Channel</th>
+                  <th>Purpose</th>
+                  <th>Target</th>
+                  <th>Delivery</th>
+                  <th>Status</th>
+                  <th>Attempts</th>
+                  <th>Expires (IST)</th>
+                </tr>
+              </thead>
+              <tbody id="verifyChallengesBody"></tbody>
+            </table>
+          </div>
+          <div id="verifyChallengesEmpty" class="extra-small text-muted p-2 d-none">No verification challenges recorded.</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Assign Assets Modal -->
+<div class="modal fade" id="assignAssetsModal" tabindex="-1" aria-labelledby="assignAssetsTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <form id="assignAssetsForm" class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="assignAssetsTitle">Assign Asset Access</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="assignAssetsContactId">
+        <div id="assignAssetsError" class="alert alert-danger py-2 small d-none"></div>
+        <div class="mb-3">
+          <label for="assignScopeMode" class="form-label small fw-medium">Access Scope Mode</label>
+          <select id="assignScopeMode" class="form-select form-select-sm">
+            <option value="ASSIGNED_ONLY">Assigned Assets Only (Least Privilege)</option>
+            <option value="ALL">All Assets (Global Scope)</option>
+          </select>
+        </div>
+        <div id="assignAssetsListWrap">
+          <div class="small fw-medium mb-2">Select Permitted Assets</div>
+          <div id="assignAssetsNotice" class="alert alert-warning py-2 small d-none"></div>
+          <div id="assignAssetsList" class="border rounded p-2" style="max-height: 260px; overflow-y: auto;"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-primary btn-sm">Save Access</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Emergency Disable Modal -->
+<div class="modal fade" id="disableContactModal" tabindex="-1" aria-labelledby="disableContactTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <form id="disableContactForm" class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="disableContactTitle">Confirm Contact Disable</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="disableContactId">
+        <div id="disableContactError" class="alert alert-danger py-2 small d-none"></div>
+        <div id="disableContactWarning" class="alert alert-warning py-2 small"></div>
+        <div class="mb-3">
+          <label for="disableReasonInput" class="form-label small fw-medium">Reason *</label>
+          <textarea id="disableReasonInput" class="form-control form-control-sm" rows="2" maxlength="300" placeholder="Document why this contact is being disabled..." required></textarea>
+        </div>
+        <div class="form-check">
+          <input class="form-check-input" type="checkbox" id="disableConfirmCheck" required>
+          <label class="form-check-label small" for="disableConfirmCheck">
+            I confirm this contact should be immediately blocked from authorising agent actions.
+          </label>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-danger btn-sm">Disable Contact</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Contact Activity Log Modal -->
+<div class="modal fade" id="activityContactModal" tabindex="-1" aria-labelledby="activityContactTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="activityContactTitle">Contact Activity Log</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="table-responsive border rounded">
+          <table class="table table-sm ri-table mb-0">
+            <thead>
+              <tr>
+                <th>Time (IST)</th>
+                <th>Action</th>
+                <th>Actor</th>
+                <th>Status</th>
+                <th>Summary</th>
+              </tr>
+            </thead>
+            <tbody id="activityLogBody"></tbody>
+          </table>
+        </div>
+        <div id="activityLogEmpty" class="extra-small text-muted p-2 d-none">No audit activity recorded for this contact.</div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if not access_denied %}
+<script src="{{ url_for('static', filename='js/modules/contacts.js') }}"></script>
+{% endif %}
+{% endblock %}

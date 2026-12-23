@@ -1,0 +1,181 @@
+{% extends "base.html" %}
+{% block title %}Agent Chat{% endblock %}
+{% block page_heading %}Agent Chat{% endblock %}
+
+{% block content %}
+<div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Agent Chat &amp; Multi-User Queue</h1>
+    <p class="ri-page-subtitle">Isolated, authorised conversations stored securely for up to 10 days (Asia/Kolkata display). Renewal claims route to independent verification.</p>
+  </div>
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <span id="chatAiBadge" class="badge {% if ai_configured %}bg-success-subtle text-success-emphasis border border-success-subtle{% else %}bg-secondary-subtle text-secondary border border-secondary-subtle{% endif %} py-2 px-3">
+      <i class="bi bi-cpu me-1"></i>AI Processing: {% if ai_configured %}Configured ({{ chat_model or 'gemini-helium' }}){% else %}Not configured{% endif %}
+    </span>
+    <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle py-2 px-3">
+      <i class="bi bi-clock-history me-1"></i>10-Day Retention
+    </span>
+  </div>
+</div>
+
+<div id="chatGuardBanner" class="alert alert-warning border-warning-subtle d-none align-items-start gap-2 small mb-3" role="status">
+  <i class="bi bi-exclamation-circle-fill mt-1 flex-shrink-0"></i>
+  <div>
+    <div class="fw-semibold">No Active Workbook</div>
+    <div id="chatGuardMsg">No active sheet is available. Please upload the current workbook to continue.</div>
+  </div>
+</div>
+
+<div id="chatHost" class="row g-3" data-can-send="{{ '1' if can_send_messages else '0' }}" data-can-manage="{{ '1' if can_manage else '0' }}" data-max-len="{{ message_max_length or 2000 }}" data-ai-configured="{{ '1' if ai_configured else '0' }}" data-chat-model="{{ chat_model or 'gemini-helium' }}">
+  <!-- Conversation List Column -->
+  <div class="col-12 col-lg-4">
+    <div class="ri-card h-100 d-flex flex-column">
+      <div class="ri-card-header">
+        <h2 class="ri-card-title"><i class="bi bi-chat-dots me-2 text-primary"></i>Conversations</h2>
+        <button id="btnNewConversation" type="button" class="btn btn-primary btn-sm">
+          <i class="bi bi-plus-lg me-1"></i>New
+        </button>
+      </div>
+      <div class="p-2 border-bottom bg-light-subtle">
+        <form id="convSearchForm" class="d-flex gap-1" role="search">
+          <input id="convSearchInput" type="search" class="form-control form-control-sm" placeholder="Search subject, asset, or ID…" maxlength="120">
+          <button type="submit" class="btn btn-outline-secondary btn-sm" aria-label="Search conversations">
+            <i class="bi bi-search"></i>
+          </button>
+        </form>
+      </div>
+      <div id="convList" class="ri-conv-list flex-grow-1" aria-label="Conversation list"></div>
+      <div id="convListEmpty" class="ri-empty-state d-none flex-grow-1 py-4">
+        <i class="bi bi-chat-square-text"></i>
+        <div class="small fw-medium mb-1">No active conversations</div>
+        <div class="extra-small text-muted">Messages expire and purge permanently after 10 days.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Conversation & Composer Column -->
+  <div class="col-12 col-lg-8">
+    <div class="ri-card h-100 d-flex flex-column">
+      <div class="ri-card-header flex-wrap gap-2">
+        <div class="min-w-0">
+          <h2 id="activeConvTitle" class="ri-card-title text-truncate">
+            <i class="bi bi-chat-square-text me-2 text-primary"></i>New Conversation
+          </h2>
+          <div id="activeConvMeta" class="extra-small text-muted">Web Dashboard · Sender verified via authenticated session</div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span id="activeConvStatus" class="badge bg-warning-subtle text-warning-emphasis border extra-small d-none">Queued</span>
+          <button id="btnDeleteConversation" type="button" class="btn btn-outline-danger btn-sm d-none" aria-label="Delete conversation">
+            <i class="bi bi-trash"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="ri-card-body d-flex flex-column flex-grow-1">
+        <div id="chatBoundaryNotice" class="alert alert-secondary border small py-2 mb-3">
+          <strong>Processing boundary:</strong> Each conversation is isolated to its owner and authorised assets. Messages are queued durably before Gemini AI processing (<code>store: false</code>). Claims that a domain or SSL was renewed create a verification case and <strong>never</strong> overwrite Current records directly.
+        </div>
+
+        <div id="chatErrorBanner" class="alert alert-danger py-2 small d-none" role="alert"></div>
+        <div id="chatAckBanner" class="alert alert-success py-2 small d-none" role="status"></div>
+
+        <!-- Optional fields when starting a new conversation -->
+        <div id="newConvFields" class="row g-2 mb-3">
+          <div class="col-sm-7">
+            <label for="chatSubjectInput" class="form-label extra-small fw-medium mb-1">Subject (optional)</label>
+            <input id="chatSubjectInput" type="text" class="form-control form-control-sm" maxlength="160" placeholder="e.g. SSL renewal confirmation for example.com">
+          </div>
+          <div class="col-sm-5">
+            <label for="chatAssetInput" class="form-label extra-small fw-medium mb-1">Related Asset Code (optional)</label>
+            <input id="chatAssetInput" type="text" class="form-control form-control-sm ri-mono" maxlength="100" placeholder="e.g. AST-1001">
+          </div>
+        </div>
+
+        <div id="chatLog" class="ri-chat-log flex-grow-1 mb-3" aria-live="polite">
+          <div id="chatLogEmpty" class="text-center text-muted py-5">
+            <i class="bi bi-shield-check fs-3 d-block mb-2 text-secondary"></i>
+            <div class="small fw-medium">Start a new conversation or select one from the list</div>
+            <div class="extra-small mt-1">All content is treated as plain untrusted text and retained for up to 10 days.</div>
+          </div>
+        </div>
+
+        <div id="chatReadOnlyNotice" class="alert alert-info py-2 small mb-2 d-none" role="note">
+          Your role permits viewing authorised history only. Sending new agent instructions requires VERIFIER, ADMIN, or SUPER_ADMIN permissions.
+        </div>
+
+        <form id="chatForm" novalidate>
+          <div class="mb-2">
+            <label for="chatInput" class="visually-hidden">Message</label>
+            <textarea id="chatInput" class="form-control form-control-sm" rows="2" maxlength="{{ message_max_length or 2000 }}" placeholder="Ask about domain/SSL dates, custom fields, or report a renewal…" required></textarea>
+          </div>
+          <div class="d-flex justify-content-between align-items-center gap-2 flex-wrap">
+            <span id="chatCharCounter" class="extra-small text-muted">0 / {{ message_max_length or 2000 }} characters</span>
+            <button id="btnChatSend" type="submit" class="btn btn-primary btn-sm px-3">
+              <i class="bi bi-send me-1"></i>Send Message
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% if can_manage %}
+<!-- Admin-only Queue & Worker Monitor -->
+<section id="chatMonitorPanel" class="ri-card mt-3">
+  <div class="ri-card-header flex-wrap gap-2">
+    <div>
+      <h2 class="ri-card-title"><i class="bi bi-activity me-2 text-primary"></i>AI Chat Queue &amp; Worker Monitor (Admin)</h2>
+      <div class="extra-small text-muted">Tracks durable message jobs, retry backoff, crash recovery, and standalone <code>chat_worker.py</code> lease status.</div>
+    </div>
+    <button id="btnRefreshChatMonitor" type="button" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-arrow-clockwise me-1"></i>Refresh Queue
+    </button>
+  </div>
+  <div class="ri-card-body">
+    <div id="chatMonitorSummary" class="row g-2 mb-3"></div>
+    <div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0 small">
+        <thead class="table-light">
+          <tr>
+            <th>Job ID</th>
+            <th>Status</th>
+            <th>Model</th>
+            <th>Attempts</th>
+            <th>Verification Case</th>
+            <th>Last Error</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody id="chatMonitorJobsBody">
+          <tr><td colspan="7" class="text-center text-muted py-3">Loading queue monitor…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<!-- Delete Conversation Confirmation Modal -->
+<div class="modal fade" id="deleteConvModal" tabindex="-1" aria-labelledby="deleteConvTitle" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="deleteConvTitle">Delete Conversation</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body small">
+        Permanently delete this conversation thread, all associated messages, and any stored attachments? This cannot be undone.
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" id="btnConfirmDeleteConv" class="btn btn-danger btn-sm">Delete Permanently</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/chat.js') }}"></script>
+{% endblock %}

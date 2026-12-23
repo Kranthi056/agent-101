@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Overview{% endblock %}
+{% block page_heading %}Operations Overview{% endblock %}
+
+{% block content %}
+<div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Website, SSL &amp; Domain Overview</h1>
+    <p class="ri-page-subtitle">Real-time operational snapshot from the active 3-sheet workbook. Domain and SSL statuses are evaluated independently.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <a href="{{ url_for('workbooks.workbooks_page') }}" class="btn btn-outline-secondary btn-sm">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i>Manage Workbook
+    </a>
+    <a href="{{ url_for('dashboard.assets_page') }}" class="btn btn-primary btn-sm">
+      <i class="bi bi-table me-1"></i>View Current Assets
+    </a>
+  </div>
+</div>
+
+<!-- No Active Workbook Banner -->
+<div id="overviewNoWorkbook" class="alert alert-warning border-warning-subtle d-none align-items-start gap-2 mb-4" role="status">
+  <i class="bi bi-exclamation-circle-fill fs-5 flex-shrink-0"></i>
+  <div>
+    <div class="fw-semibold">No Active Workbook</div>
+    <div class="small" id="overviewNoWorkbookMsg">No active sheet is available. Please upload the current workbook to continue.</div>
+    <a href="{{ url_for('workbooks.workbooks_page') }}" class="btn btn-warning btn-sm mt-2">Upload Current Workbook</a>
+  </div>
+</div>
+
+<!-- Loading State -->
+<div id="overviewLoading" class="ri-card p-4 text-center text-muted small mb-4">
+  <span class="spinner-border spinner-border-sm me-2" role="status"></span>Loading live dashboard metrics…
+</div>
+
+<!-- Main Dashboard Body -->
+<div id="overviewBody" class="d-none">
+  <!-- KPI Row -->
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3">
+      <div class="ri-kpi">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="ri-kpi-label">Active Assets</div>
+          <span class="ri-kpi-icon bg-primary-subtle text-primary"><i class="bi bi-hdd-stack"></i></span>
+        </div>
+        <div id="kpiTotalAssets" class="ri-kpi-value">0</div>
+        <div id="kpiWorkbookName" class="ri-kpi-meta text-truncate">No active workbook</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="ri-kpi">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="ri-kpi-label">Needs Attention</div>
+          <span class="ri-kpi-icon bg-warning-subtle text-warning"><i class="bi bi-exclamation-triangle"></i></span>
+        </div>
+        <div id="kpiUrgentCount" class="ri-kpi-value">0</div>
+        <div id="kpiThresholdMeta" class="ri-kpi-meta">Upcoming or expired (15-day rule)</div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="ri-kpi">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="ri-kpi-label">Pending Verification</div>
+          <span class="ri-kpi-icon bg-info-subtle text-info"><i class="bi bi-hourglass-split"></i></span>
+        </div>
+        <div id="kpiPendingCount" class="ri-kpi-value">0</div>
+        <div class="ri-kpi-meta"><a href="{{ url_for('dashboard.pending_page') }}" class="text-decoration-none">Open review queue</a></div>
+      </div>
+    </div>
+    <div class="col-6 col-xl-3">
+      <div class="ri-kpi">
+        <div class="d-flex align-items-start justify-content-between gap-2">
+          <div class="ri-kpi-label">Retained Renewals</div>
+          <span class="ri-kpi-icon bg-success-subtle text-success"><i class="bi bi-clock-history"></i></span>
+        </div>
+        <div id="kpiRenewalsCount" class="ri-kpi-value">0</div>
+        <div id="kpiRenewalsSplit" class="ri-kpi-meta">0 Domain · 0 SSL (10-day window)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Independent Domain & SSL Distributions -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title"><i class="bi bi-globe2 me-2 text-primary"></i>Domain Status Breakdown</h2>
+          <a href="{{ url_for('dashboard.domains_page') }}" class="small text-decoration-none">View Domains</a>
+        </div>
+        <div class="ri-card-body">
+          <div id="domainDistBar" class="ri-dist-bar mb-3" role="img" aria-label="Domain status distribution"></div>
+          <div id="domainDistLegend" class="row g-2 small"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title"><i class="bi bi-lock me-2 text-success"></i>SSL Certificate Breakdown</h2>
+          <a href="{{ url_for('dashboard.ssl_page') }}" class="small text-decoration-none">View SSL</a>
+        </div>
+        <div class="ri-card-body">
+          <div id="sslDistBar" class="ri-dist-bar mb-3" role="img" aria-label="SSL status distribution"></div>
+          <div id="sslDistLegend" class="row g-2 small"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Upcoming Expiry Timeline + Integration Status -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-xl-8">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">Upcoming Expiries (Next 60 Days &amp; Overdue)</h2>
+          <span class="extra-small text-muted">Evaluated against Asia/Kolkata date</span>
+        </div>
+        <div class="table-responsive">
+          <table class="table ri-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Asset</th>
+                <th>Type</th>
+                <th>Organisation</th>
+                <th>Expiry Date</th>
+                <th>Days Left</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="upcomingTableBody"></tbody>
+          </table>
+        </div>
+        <div id="upcomingEmpty" class="ri-empty-state d-none">
+          <i class="bi bi-calendar-check"></i>
+          <div class="small">No overdue or upcoming expiries within 60 days in the active workbook.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-xl-4">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">System &amp; Integration Readiness</h2>
+        </div>
+        <div class="ri-card-body">
+          <ul id="integrationList" class="list-group list-group-flush small"></ul>
+          <div class="border-top pt-3 mt-3 extra-small text-muted">
+            <div class="d-flex justify-content-between mb-1">
+              <span>Retention Policy</span>
+              <span class="fw-semibold text-dark">10 Days (Option B)</span>
+            </div>
+            <div class="d-flex justify-content-between mb-1">
+              <span>Active Workbook Expires</span>
+              <span id="retentionWbExpiry" class="fw-semibold text-dark">Not recorded</span>
+            </div>
+            <div class="d-flex justify-content-between">
+              <span>Display Timezone</span>
+              <span id="retentionTz" class="fw-semibold text-dark">Asia/Kolkata</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Recent Renewals & Recent Activity -->
+  <div class="row g-3">
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">Recent Renewal Events</h2>
+          <a href="{{ url_for('dashboard.renewals_page') }}" class="small text-decoration-none">Full History</a>
+        </div>
+        <div class="table-responsive">
+          <table class="table ri-table table-hover mb-0">
+            <thead>
+              <tr>
+                <th>Event</th>
+                <th>Asset</th>
+                <th>Type</th>
+                <th>Effective Date</th>
+                <th>New Expiry</th>
+              </tr>
+            </thead>
+            <tbody id="recentRenewalsBody"></tbody>
+          </table>
+        </div>
+        <div id="recentRenewalsEmpty" class="ri-empty-state d-none py-4">
+          <i class="bi bi-clock-history"></i>
+          <div class="small">No renewal events recorded within the current 10-day retention window.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-lg-6">
+      <div class="ri-card h-100">
+        <div class="ri-card-header">
+          <h2 class="ri-card-title">Recent Audit Activity</h2>
+          {% if can_manage %}
+          <a href="{{ url_for('dashboard.audit_page') }}" class="small text-decoration-none">Open Audit Log</a>
+          {% endif %}
+        </div>
+        <div class="ri-card-body p-0">
+          <ul id="recentActivityList" class="list-group list-group-flush small"></ul>
+          <div id="recentActivityEmpty" class="ri-empty-state d-none py-4">
+            <i class="bi bi-journal-text"></i>
+            <div class="small" id="recentActivityEmptyMsg">No audit activity recorded.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/overview.js') }}"></script>
+{% endblock %}

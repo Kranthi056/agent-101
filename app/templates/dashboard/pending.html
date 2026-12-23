@@ -1,0 +1,219 @@
+{% extends "base.html" %}
+{% block title %}Pending Verification{% endblock %}
+{% block page_heading %}Updated / Pending Verification (Sheet 2){% endblock %}
+
+{% block content %}
+<div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">Pending Verification Queue</h1>
+    <p class="ri-page-subtitle">Review incoming updates before they modify verified Sheet 1 records. Approved domain and SSL renewals log separate events.</p>
+  </div>
+</div>
+
+<!-- Status Summary Strip -->
+<div id="pendingSummaryStrip" class="row g-2 mb-3"></div>
+
+<!-- Filters -->
+<div class="ri-card mb-3">
+  <div class="ri-card-body py-3">
+    <form id="pendingFilterForm" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label for="pendingSearch" class="form-label extra-small text-muted mb-1">Search</label>
+        <input id="pendingSearch" type="search" class="form-control form-control-sm" placeholder="Update ID, asset, domain, org, sender, field…">
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="pendingStatusFilter" class="form-label extra-small text-muted mb-1">Status</label>
+        <select id="pendingStatusFilter" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          <option value="PENDING">Pending</option>
+          <option value="RECEIVED">Received</option>
+          <option value="PARSED">Parsed</option>
+          <option value="NEEDS_CLARIFICATION">Needs Clarification</option>
+          <option value="PENDING_CONFIRMATION">Pending Confirmation</option>
+          <option value="APPROVED">Approved</option>
+          <option value="VERIFIED">Verified</option>
+          <option value="APPLIED">Applied</option>
+          <option value="REJECTED">Rejected</option>
+          <option value="CANCELLED">Cancelled</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="pendingTypeFilter" class="form-label extra-small text-muted mb-1">Update Type</label>
+        <select id="pendingTypeFilter" class="form-select form-select-sm">
+          <option value="">All Types</option>
+          <option value="DOMAIN">Domain</option>
+          <option value="SSL">SSL</option>
+          <option value="WEBSITE">Website</option>
+          <option value="IDENTITY">Identity</option>
+          <option value="OTHER">Other</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="pendingSourceFilter" class="form-label extra-small text-muted mb-1">Source</label>
+        <select id="pendingSourceFilter" class="form-select form-select-sm">
+          <option value="">All Sources</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="pendingOrgFilter" class="form-label extra-small text-muted mb-1">Organisation</label>
+        <select id="pendingOrgFilter" class="form-select form-select-sm">
+          <option value="">All Organisations</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label for="pendingAssetFilter" class="form-label extra-small text-muted mb-1">Asset</label>
+        <select id="pendingAssetFilter" class="form-select form-select-sm">
+          <option value="">All Assets</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="pendingDateFrom" class="form-label extra-small text-muted mb-1">From (IST)</label>
+        <input id="pendingDateFrom" type="date" class="form-control form-control-sm">
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="pendingDateTo" class="form-label extra-small text-muted mb-1">To (IST)</label>
+        <input id="pendingDateTo" type="date" class="form-control form-control-sm">
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="form-check form-check-sm mb-1">
+          <input id="pendingConflictOnly" class="form-check-input" type="checkbox">
+          <label for="pendingConflictOnly" class="form-check-label small">Conflicts / Warnings Only</label>
+        </div>
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-1">
+        <button type="submit" class="btn btn-primary btn-sm flex-fill">Filter</button>
+        <button id="btnResetPending" type="button" class="btn btn-outline-secondary btn-sm" title="Reset filters"><i class="bi bi-arrow-counterclockwise"></i></button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Table Host -->
+<div id="pendingContentHost" data-can-manage="{{ '1' if can_manage else '0' }}">
+  <div class="ri-card">
+    <div class="ri-card-header">
+      <h2 class="ri-card-title">Submitted Updates &amp; Comparisons</h2>
+      <div class="d-flex align-items-center gap-2">
+        <span id="pendingConflictBadge" class="badge bg-warning-subtle text-warning-emphasis border extra-small d-none">0 conflicts</span>
+        <span id="pendingTotalBadge" class="badge bg-light text-dark border extra-small">0 updates</span>
+      </div>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Update ID</th>
+            <th>Asset / Domain</th>
+            <th>Type &amp; Field</th>
+            <th>Current → Proposed</th>
+            <th>Source / Sender</th>
+            <th>Status &amp; Review</th>
+            <th>Received / Age</th>
+            <th class="text-end">Actions</th>
+          </tr>
+        </thead>
+        <tbody id="pendingTableBody"></tbody>
+      </table>
+    </div>
+    <div id="pendingEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-inbox"></i>
+      <div class="small">No pending verification items found in the active workbook.</div>
+    </div>
+    <div class="ri-card-header border-top border-bottom-0 rounded-bottom">
+      <div id="pendingPageMeta" class="extra-small text-muted">Showing 0 of 0</div>
+      <nav aria-label="Pending queue pagination">
+        <ul id="pendingPagination" class="pagination pagination-sm mb-0"></ul>
+      </nav>
+    </div>
+  </div>
+</div>
+
+<!-- Renewal Verification Cases (Prompt 12.3 — Incoming Replies & Independent Verification) -->
+<div class="ri-card mt-4" id="verificationCasesCard">
+  <div class="ri-card-header">
+    <div>
+      <h2 class="ri-card-title">Renewal Verification Cases (Incoming Replies)</h2>
+      <div class="extra-small text-muted">Incoming replies never update Current directly — independent Domain/SSL verification is required first.</div>
+    </div>
+    <div class="d-flex flex-wrap align-items-center gap-2">
+      <select id="verCaseStatusFilter" class="form-select form-select-sm" style="width:auto;">
+        <option value="">All Verification States</option>
+        <option value="AWAITING_VERIFICATION">Awaiting Verification</option>
+        <option value="VERIFICATION_PENDING">Verification Pending</option>
+        <option value="VERIFIED_AUTO_UPDATED">Verified &amp; Auto-Updated</option>
+        <option value="RENEWAL_NOT_COMPLETED">Renewal Not Completed</option>
+        <option value="VERIFICATION_UNAVAILABLE">Verification Unavailable</option>
+        <option value="REJECTED_OR_CORRECTED">Rejected / Corrected</option>
+      </select>
+      <span id="verCaseTotalBadge" class="badge bg-light text-dark border extra-small">0 cases</span>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table ri-table table-hover mb-0">
+      <thead>
+        <tr>
+          <th>Case</th>
+          <th>Asset / Type</th>
+          <th>Sender &amp; Auth</th>
+          <th>Claimed → Observed Expiry</th>
+          <th>Verification State</th>
+          <th>Confirmation Email</th>
+          <th class="text-end">Details</th>
+        </tr>
+      </thead>
+      <tbody id="verCaseTableBody"></tbody>
+    </table>
+  </div>
+  <div id="verCaseEmpty" class="ri-empty-state py-3 d-none">
+    <i class="bi bi-envelope-check"></i>
+    <div class="small">No incoming renewal verification cases recorded in the active workbook.</div>
+  </div>
+</div>
+
+<!-- Renewal / Update Details Modal -->
+<div class="modal fade" id="pendingDetailModal" tabindex="-1" aria-labelledby="pendingDetailTitle" aria-hidden="true">
+  <div class="modal-dialog modal-lg modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header">
+        <div>
+          <h2 class="modal-title h6 fw-semibold mb-0" id="pendingDetailTitle">Submission Details</h2>
+          <div id="pendingDetailSubtitle" class="extra-small text-muted"></div>
+        </div>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body" id="pendingDetailBody"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Close</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Action Confirmation Modal -->
+<div class="modal fade" id="pendingActionModal" tabindex="-1" aria-labelledby="pendingActionTitle" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 class="modal-title h6 fw-semibold mb-0" id="pendingActionTitle">Confirm Action</h2>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div id="pendingActionDetails" class="small mb-3"></div>
+        <div id="pendingReasonGroup" class="mb-2 d-none">
+          <label for="pendingActionReason" class="form-label small fw-medium" id="pendingReasonLabel">Reason / Note</label>
+          <textarea id="pendingActionReason" class="form-control form-control-sm" rows="3" maxlength="1000"></textarea>
+        </div>
+        <div id="pendingActionError" class="alert alert-danger py-2 small d-none mb-0"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline-secondary btn-sm" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary btn-sm" id="btnConfirmPendingAction">Confirm</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/pending.js') }}"></script>
+{% endblock %}

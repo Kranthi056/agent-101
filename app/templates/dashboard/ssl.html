@@ -1,0 +1,215 @@
+{% extends "base.html" %}
+{% block title %}SSL Monitoring{% endblock %}
+{% block page_heading %}SSL Monitoring{% endblock %}
+
+{% block content %}
+<div class="ri-page-header">
+  <div>
+    <h1 class="ri-page-title">SSL Certificate Monitoring</h1>
+    <p class="ri-page-subtitle">Restricted exact-hostname certificate inspection and verified SSL status evaluated independently from domain registration.</p>
+  </div>
+  <div class="d-flex flex-wrap gap-2">
+    <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle py-2 px-3">
+      <i class="bi bi-shield-lock me-1"></i>SSL Reader: Exact-Host (Port 443)
+    </span>
+    <span id="sslSchedulerBadge" class="badge bg-secondary-subtle text-secondary border border-secondary-subtle py-2 px-3">
+      <i class="bi bi-clock me-1"></i>Daily Scheduler: Loading…
+    </span>
+  </div>
+</div>
+
+<!-- Honest Scope & Scheduler Notice -->
+<div class="alert alert-secondary border d-flex align-items-start gap-2 small mb-3" role="note">
+  <i class="bi bi-shield-check mt-1 flex-shrink-0"></i>
+  <div>
+    <strong>Restricted SSL certificate reader &amp; daily scheduler ready.</strong> Inspections connect strictly to exact hostnames recorded on active <em>Current</em> assets (port 443, SNI verified, non-public IPs blocked). Scheduled monitoring runs via the dedicated Python worker (<code>scheduler_worker.py</code>, default <strong>09:00 Asia/Kolkata</strong>). Observed certificate changes queue in <em>Pending Verification</em> for human review; verified expiry dates are never overwritten automatically. Internal reminders are prepared without external delivery.
+  </div>
+</div>
+
+<!-- Daily Scheduler & Monitoring Summary Card -->
+<div class="ri-card mb-3">
+  <div class="ri-card-header flex-wrap gap-2">
+    <div>
+      <h2 class="ri-card-title mb-0">Daily Scheduler &amp; Monitoring Summary</h2>
+      <div class="extra-small text-muted">Schedule: <span id="schedTimeDisplay">09:00 Asia/Kolkata</span> · External reminder delivery disabled</div>
+    </div>
+    <button id="btnRunMonitoring" type="button" class="btn btn-primary btn-sm d-none">
+      <i class="bi bi-play-circle me-1"></i>Run Monitoring Now
+    </button>
+  </div>
+  <div class="ri-card-body py-3">
+    <div class="row g-3 small">
+      <div class="col-6 col-md-3">
+        <div class="extra-small text-muted">Worker Status</div>
+        <div id="schedWorkerState" class="fw-semibold">—</div>
+        <div id="schedLastOutcome" class="extra-small text-muted">Last run: NONE</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="extra-small text-muted">Last Monitoring Run (IST)</div>
+        <div id="schedLastRunAt" class="fw-medium">Not recorded</div>
+        <div id="schedLastRunId" class="extra-small text-muted ri-mono"></div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="extra-small text-muted">Next Scheduled Run (IST)</div>
+        <div id="schedNextRunAt" class="fw-medium">—</div>
+        <div class="extra-small text-muted">Missed-run catch-up once/day</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="extra-small text-muted">Latest Run Breakdown</div>
+        <div id="schedRunCounts" class="extra-small text-muted">No monitoring runs recorded yet.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Summary Counts -->
+<div id="sslStatusStrip" class="row g-2 mb-3"></div>
+
+<!-- Filters -->
+<div class="ri-card mb-3">
+  <div class="ri-card-body py-3">
+    <form id="sslFilterForm" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label for="sslSearch" class="form-label extra-small text-muted mb-1">Search</label>
+        <input id="sslSearch" type="search" class="form-control form-control-sm" placeholder="Hostname, asset ID, org, provider, issuer…">
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="sslOrgFilter" class="form-label extra-small text-muted mb-1">Organisation</label>
+        <select id="sslOrgFilter" class="form-select form-select-sm">
+          <option value="">All Organisations</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="sslStatusFilter" class="form-label extra-small text-muted mb-1">SSL Status</label>
+        <select id="sslStatusFilter" class="form-select form-select-sm">
+          <option value="">All Statuses</option>
+          <option value="Active">Active</option>
+          <option value="Renewal Upcoming">Renewal Upcoming</option>
+          <option value="Renewal Progress">Renewal Progress</option>
+          <option value="Expired">Expired</option>
+          <option value="Unknown">Unknown</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label for="sslInspectionFilter" class="form-label extra-small text-muted mb-1">Inspection Result</label>
+        <select id="sslInspectionFilter" class="form-select form-select-sm">
+          <option value="">All Results</option>
+          <option value="VALID">VALID</option>
+          <option value="EXPIRING">EXPIRING</option>
+          <option value="EXPIRED">EXPIRED</option>
+          <option value="HOSTNAME_MISMATCH">HOSTNAME_MISMATCH</option>
+          <option value="UNTRUSTED_CERT">UNTRUSTED_CERT</option>
+          <option value="INVALID_CERT">INVALID_CERT</option>
+          <option value="TLS_ERROR">TLS_ERROR</option>
+          <option value="DNS_ERROR">DNS_ERROR</option>
+          <option value="BLOCKED_NETWORK">BLOCKED_NETWORK</option>
+          <option value="NOT_INSPECTED">NOT_INSPECTED</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <button type="submit" class="btn btn-primary btn-sm w-100">Apply</button>
+      </div>
+      <div class="col-12 d-flex flex-wrap gap-3 pt-1">
+        <div class="form-check form-check-inline mb-0">
+          <input class="form-check-input" type="checkbox" id="sslExpiringOnly">
+          <label class="form-check-label extra-small text-muted" for="sslExpiringOnly">Expiring soon only</label>
+        </div>
+        <div class="form-check form-check-inline mb-0">
+          <input class="form-check-input" type="checkbox" id="sslFailedOnly">
+          <label class="form-check-label extra-small text-muted" for="sslFailedOnly">Failed / blocked inspections only</label>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div id="sslContentHost">
+  <div id="sslActionAlertHost" class="mb-3"></div>
+
+  <div class="ri-card mb-4">
+    <div class="ri-card-header">
+      <h2 class="ri-card-title">Certificate Inventory</h2>
+      <span id="sslTotalBadge" class="badge bg-light text-dark border extra-small">0 certificates</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Asset ID</th>
+            <th>Hostname / Org</th>
+            <th>Provider / Issuer / Subject</th>
+            <th>Verified Expiry</th>
+            <th>Days Left</th>
+            <th>SSL Status</th>
+            <th>Last Inspection</th>
+            <th class="text-end">Action</th>
+          </tr>
+        </thead>
+        <tbody id="sslTableBody"></tbody>
+      </table>
+    </div>
+    <div id="sslEmpty" class="ri-empty-state d-none">
+      <i class="bi bi-lock"></i>
+      <div class="small">No SSL certificate records match the current filter.</div>
+    </div>
+  </div>
+
+  <div class="ri-card mb-4">
+    <div class="ri-card-header">
+      <h2 class="ri-card-title">Monitoring Run History</h2>
+      <span class="extra-small text-muted">Scheduled &amp; manual cycles · 10-day retention</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Run ID</th>
+            <th>Trigger</th>
+            <th>Started (IST)</th>
+            <th>Outcome</th>
+            <th>Domains / SSL</th>
+            <th>Failures / Blocked</th>
+            <th>Queued / Reminders</th>
+          </tr>
+        </thead>
+        <tbody id="sslRunsBody"></tbody>
+      </table>
+    </div>
+    <div id="sslRunsEmpty" class="ri-empty-state d-none py-4">
+      <i class="bi bi-calendar-check"></i>
+      <div class="small">No scheduled or manual monitoring runs recorded yet.</div>
+    </div>
+  </div>
+
+  <div class="ri-card">
+    <div class="ri-card-header">
+      <h2 class="ri-card-title">Monitoring Check History</h2>
+      <span class="extra-small text-muted">Retained for 10 days</span>
+    </div>
+    <div class="table-responsive">
+      <table class="table ri-table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>Timestamp (IST)</th>
+            <th>Type / Trigger</th>
+            <th>Asset / Hostname</th>
+            <th>Outcome</th>
+            <th>Verification / Coverage</th>
+            <th>Observed Expiry</th>
+            <th>Details</th>
+          </tr>
+        </thead>
+        <tbody id="sslLogsBody"></tbody>
+      </table>
+    </div>
+    <div id="sslLogsEmpty" class="ri-empty-state d-none py-4">
+      <i class="bi bi-activity"></i>
+      <div class="small">No SSL monitoring check logs recorded yet. Use Inspect or Run Monitoring Now to record checks.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/modules/ssl.js') }}"></script>
+{% endblock %}
